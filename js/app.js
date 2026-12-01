@@ -64,13 +64,88 @@ window.App = (function () {
   /* ---------- 行程完成狀態 ---------- */
   function isDone(itemId) { return !!S.get('done', {})[itemId]; }
   function toggleDone(itemId) { return S.update('done', {}, function (d) { d[itemId] = !d[itemId]; if (!d[itemId]) delete d[itemId]; })[itemId]; }
+  /* ---------- 自訂今日行程（新增／刪除／排序／編輯，只存在這支手機）----------
+     itin[日期] = { order:[id...], hidden:{id:true}, edits:{id:{...}}, custom:[{...}] }
+     data.js 的原始行程不會被改；之後 data.js 更新，新增的項目也會自動出現 */
+  function itinAll() { return S.get('itin', {}); }
+  function itinOf(date) { var c = itinAll()[date] || {}; return { order: c.order || [], hidden: c.hidden || {}, edits: c.edits || {}, custom: c.custom || [] }; }
+  function saveItin(date, fn) {
+    S.update('itin', {}, function (all) {
+      var c = itinOf(date); fn(c);
+      if (!c.order.length && !c.custom.length && !Object.keys(c.hidden).length && !Object.keys(c.edits).length) delete all[date];
+      else all[date] = c;
+    });
+  }
+  function dayItems(day) {
+    var c = itinOf(day.date);
+    var list = day.itinerary.filter(function (it) { return !c.hidden[it.id]; }).map(function (it) {
+      var e = c.edits[it.id]; if (!e) return it;
+      return Object.assign({}, it, e, { edited: true });
+    }).concat(c.custom.map(function (x) { return Object.assign({}, x, { custom: true }); }));
+    if (!c.order.length) return list;
+    var pos = {}; c.order.forEach(function (id, i) { pos[id] = i; });
+    // 沒排過序的（例如 data.js 之後新增的）維持在原本相對位置
+    return list.map(function (it, i) { return { it: it, k: pos[it.id] !== undefined ? pos[it.id] : (i - 0.5) }; })
+      .sort(function (a, b) { return a.k - b.k; }).map(function (x) { return x.it; });
+  }
+  function isCustomized(day) { return !!itinAll()[day.date]; }
+  // 車程只在「前後站跟原本一樣」時才顯示，順序改過的就不顯示（避免車程對不上）
+  function origNeighbors(day) {
+    var prev = {}, next = {};
+    day.itinerary.forEach(function (it, i) { prev[it.id] = i ? day.itinerary[i - 1].id : null; next[it.id] = i < day.itinerary.length - 1 ? day.itinerary[i + 1].id : null; });
+    return { prev: prev, next: next };
+  }
+  function moveItem(day, id, dir) {
+    var ids = dayItems(day).map(function (x) { return x.id; }), i = ids.indexOf(id), j = i + dir;
+    if (i < 0 || j < 0 || j >= ids.length) return false;
+    ids[i] = ids[j]; ids[j] = id;
+    saveItin(day.date, function (c) { c.order = ids; });
+    return true;
+  }
+  function removeItem(day, id) {
+    saveItin(day.date, function (c) {
+      var n = c.custom.length;
+      c.custom = c.custom.filter(function (x) { return x.id !== id; });
+      if (c.custom.length === n) { c.hidden[id] = true; delete c.edits[id]; }
+      c.order = c.order.filter(function (x) { return x !== id; });
+    });
+    S.update('done', {}, function (d) { delete d[id]; });
+  }
+  // 新增：有填時間就依時間插到適當位置，沒時間放最後
+  function addItem(day, v) {
+    var it = { id: S.uid('c'), time: v.time || '', name: v.name, category: v.category || 'sight', description: v.description || '',
+      notes: v.notes || '', mapQuery: v.place || '', navigable: !!v.place };
+    var items = dayItems(day), ids = items.map(function (x) { return x.id; }), at = ids.length, t = U.toMinutes(it.time);
+    if (t !== null) for (var i = 0; i < items.length; i++) { var m = U.toMinutes(items[i].time); if (m !== null && m > t) { at = i; break; } }
+    ids.splice(at, 0, it.id);
+    saveItin(day.date, function (c) { c.custom.push(it); c.order = ids; });
+    return it;
+  }
+  function editItem(day, id, v) {
+    saveItin(day.date, function (c) {
+      var cu = c.custom.filter(function (x) { return x.id === id; })[0];
+      if (cu) { cu.time = v.time; cu.name = v.name; cu.category = v.category; cu.description = v.description; cu.notes = v.notes; cu.mapQuery = v.place; cu.navigable = !!v.place; return; }
+      var orig = day.itinerary.filter(function (x) { return x.id === id; })[0] || {}, e = {};
+      ['time', 'name', 'category', 'description', 'notes'].forEach(function (k) { if ((orig[k] || '') !== v[k]) e[k] = v[k]; });
+      if (v.place !== placeQuery(orig)) {   // 改了地點：改用新的搜尋字，不再用原本的固定地點
+        Object.assign(e, { mapQuery: v.place, placeId: '', navigationUrl: '', mapUrl: '', parkingPlaceId: '', parkingName: '', latitude: null, longitude: null, navigable: !!v.place });
+      }
+      if (Object.keys(e).length) c.edits[id] = e; else delete c.edits[id];
+    });
+  }
+  function resetDay(day) {
+    var c = itinOf(day.date);
+    S.update('done', {}, function (d) { c.custom.forEach(function (x) { delete d[x.id]; }); });
+    S.update('itin', {}, function (all) { delete all[day.date]; });
+  }
+
   function dayProgress(day) {
-    var n = day.itinerary.length, done = day.itinerary.filter(function (it) { return isDone(it.id); }).length;
+    var items = dayItems(day), n = items.length, done = items.filter(function (it) { return isDone(it.id); }).length;
     return { done: done, total: n, complete: n > 0 && done === n };
   }
   // 下一站：今天 → 第一個還沒按「完成」的行程；其他天 → 當日第一站
   function nextStop(day) {
-    var items = day.itinerary;
+    var items = dayItems(day);
     if (!items.length) return null;
     var today = isToday(day);
     if (!today) return { item: items[0], index: 0, label: '當日第一站', late: false };
@@ -294,6 +369,7 @@ window.App = (function () {
     register: register, start: start, rerender: rerender, go: go,
     selectedDay: selectedDay, selectDay: selectDay, isToday: isToday, tripStatus: tripStatus, dayIndexByDate: dayIndexByDate,
     isDone: isDone, toggleDone: toggleDone, dayProgress: dayProgress, nextStop: nextStop, navUrl: navUrl, placeQuery: placeQuery, placeOf: placeOf, mapUrl: mapUrl, routePoint: routePoint,
+    dayItems: dayItems, isCustomized: isCustomized, origNeighbors: origNeighbors, moveItem: moveItem, removeItem: removeItem, addItem: addItem, editItem: editItem, resetDay: resetDay,
     accommodation: accommodation,
     restaurants: restaurants, restaurant: restaurant, saveRestaurant: saveRestaurant, deleteRestaurant: deleteRestaurant, isFav: isFav, toggleFav: toggleFav,
     priv: priv, weather: weather, saveWeather: saveWeather, fetchWeather: fetchWeather, weatherIcon: weatherIcon,

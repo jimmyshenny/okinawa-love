@@ -3,6 +3,7 @@
   'use strict';
   var T = TRIP, U = UI, S = Store, ic = U.icon, esc = U.esc, v = U.v, has = U.has;
   var open = {};           // 展開中的行程卡片
+  var editing = false;     // 今日行程「編輯模式」：上移／下移／編輯／刪除、新增
   var CAT = {
     transport: ['交通', 'blue'], sight: ['景點', 'green'], food: ['餐廳', 'peach'],
     stay: ['住宿', 'sand'], shopping: ['購物', 'plum'], rest: ['休息', 'blue']
@@ -80,8 +81,9 @@
     var it = ns.item, url = it.navigable ? App.navUrl(it) : '';
     var sub = [];
     if (has(it.time)) sub.push('預計 ' + esc(it.time));
-    var prevT = ns.index > 0 ? day.itinerary[ns.index - 1].driveTime : '';
-    if (has(it.departDrive)) sub.push('從飯店出發 ' + esc(it.departDrive));
+    var items = App.dayItems(day), nb = App.origNeighbors(day), prevIt = ns.index > 0 ? items[ns.index - 1] : null;
+    var prevT = prevIt && nb.next[prevIt.id] === it.id ? prevIt.driveTime : '';
+    if (has(it.departDrive) && ns.index === 0) sub.push('從飯店出發 ' + esc(it.departDrive));
     else if (has(prevT)) sub.push((isWalk(prevT) ? '' : '車程 ') + esc(prevT));
     if (ns.late) sub.push('已超過預計時間，到了記得按「完成」');
     if (!sub.length) sub.push(ns.label === '當日第一站' ? '這天的第一個行程' : '完成目前這站後會自動更新');
@@ -139,9 +141,12 @@
   }
 
   function timeline(day) {
-    if (!day.itinerary.length) return '<div class="empty">這一天的行程還沒排好，之後在 data.js 補上就會出現在這裡。</div>';
+    var items = App.dayItems(day), nb = App.origNeighbors(day);
+    if (!items.length) return '<div class="empty">' + (App.isCustomized(day) ? '這一天的行程都刪掉了，按「編輯」→「新增行程」加回來。' : '這一天的行程還沒排好，之後在 data.js 補上就會出現在這裡。') + '</div>';
     var ns = App.nextStop(day), nextIdx = ns && App.isToday(day) && ns.item ? ns.index : -1;
-    return '<ol class="timeline">' + day.itinerary.map(function (it, i) {
+    return '<ol class="timeline">' + items.map(function (it, i) {
+      var showDepart = has(it.departDrive) && i === 0;
+      var nextIt = items[i + 1], showDrive = nextIt && has(it.driveTime) && nb.next[it.id] === nextIt.id;
       var done = App.isDone(it.id), isOpen = !!open[it.id], cat = CAT[it.category] || ['行程', 'sand'];
       var url = it.navigable ? App.navUrl(it) : '', mapU = it.navigable ? App.mapUrl(it) : '';
       var r = it.restaurantId ? App.restaurant(it.restaurantId) : null;
@@ -149,7 +154,7 @@
       return '<li class="tl-item' + (done ? ' is-done' : '') + (i === nextIdx ? ' is-next' : '') + '">' +
         '<div class="tl-rail"><span class="tl-dot">' + (done ? ic('check', 14) : (i + 1)) + '</span><span class="tl-line"></span></div>' +
         '<div style="flex:1;min-width:0">' +
-        (has(it.departDrive) ? driveLine(it.departDrive, '從飯店出發') : '') +
+        (showDepart ? driveLine(it.departDrive, '從飯店出發') : '') +
         '<article class="tl-card">' +
           '<button class="tl-toggle" data-open="' + esc(it.id) + '" aria-expanded="' + isOpen + '">' +
             '<span class="tl-meta"><span class="tl-time">' + (has(it.time) ? esc(it.time) : '') + '</span>' +
@@ -157,7 +162,8 @@
               (has(it.duration) ? '<span>停留 ' + esc(it.duration) + '</span>' : '') +
               (needRes ? '<span class="pill peach">需訂位</span>' : '') +
               (it.needTicket ? '<span class="pill blue">需買票</span>' : '') +
-              (r && r.status === 'reserved' ? '<span class="pill green">已預約</span>' : '') + '</span>' +
+              (r && r.status === 'reserved' ? '<span class="pill green">已預約</span>' : '') +
+              (it.custom ? '<span class="pill plum">' + ic('plus', 11) + '自己加的</span>' : (it.edited ? '<span class="pill plum">' + ic('edit', 11) + '已修改</span>' : '')) + '</span>' +
             '<span class="tl-name">' + esc(it.name) + '</span>' +
             (has(it.description) ? '<span class="tl-desc">' + esc(it.description) + '</span>' : '') +
           '</button>' +
@@ -169,8 +175,14 @@
               (mapU ? '<a class="round-btn" href="' + esc(mapU) + '" target="_blank" rel="noopener" aria-label="在 Google Maps 查看 ' + esc(it.name) + '">' + ic('map', 18) + '<span>地圖</span></a>' : '') +
               (url ? '<a class="round-btn primary" href="' + esc(url) + '" target="_blank" rel="noopener" aria-label="導航到 ' + esc(it.name) + '">' + ic('nav', 18) + '<span>導航</span></a>' : '') + '</div>' : '') +
           '</div>' +
+          (editing ? '<div class="tl-edit">' +
+            '<button class="tl-ebtn" data-move="-1" data-id="' + esc(it.id) + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="上移：' + esc(it.name) + '">' + ic('up', 16) + '<span>上移</span></button>' +
+            '<button class="tl-ebtn" data-move="1" data-id="' + esc(it.id) + '"' + (i === items.length - 1 ? ' disabled' : '') + ' aria-label="下移：' + esc(it.name) + '">' + ic('chevron', 16) + '<span>下移</span></button>' +
+            '<button class="tl-ebtn" data-edit="' + esc(it.id) + '" aria-label="編輯：' + esc(it.name) + '">' + ic('edit', 16) + '<span>編輯</span></button>' +
+            '<button class="tl-ebtn danger" data-del="' + esc(it.id) + '" aria-label="刪除：' + esc(it.name) + '">' + ic('trash', 16) + '<span>刪除</span></button>' +
+          '</div>' : '') +
         '</article>' +
-        (i < day.itinerary.length - 1 && has(it.driveTime) && !has(day.itinerary[i + 1].departDrive) ? driveLine(it.driveTime) : '') +
+        (showDrive ? driveLine(it.driveTime) : '') +
         '</div></li>';
     }).join('') + '</ol>';
   }
@@ -206,7 +218,7 @@
 
   function staySection(day, idx) {
     var a = App.accommodation(day.accommodationId);
-    if (!a) return day.itinerary.length ? '<div class="empty">今晚不需要住宿，一路順風回家</div>' : '';
+    if (!a) return App.dayItems(day).length ? '<div class="empty">今晚不需要住宿，一路順風回家</div>' : '';
     var prev = idx > 0 ? T.days[idx - 1].accommodationId : '';
     var cont = prev === a.id, night = 1;
     for (var j = idx - 1; j >= 0 && T.days[j].accommodationId === a.id; j--) night++;
@@ -238,14 +250,50 @@
       '</div></article>';
   }
 
+  function planSection(day, prog) {
+    return '<section class="section plan' + (editing ? ' is-editing' : '') + '"><div class="section-title"><h2>今日行程</h2>' +
+        '<span class="plan-meta"><span class="hand">Today\'s Journey ·</span><span class="hand plan-count">' + prog.done + '/' + prog.total + '</span>' +
+        '<button class="btn btn-sm' + (editing ? ' btn-primary' : '') + '" data-editmode aria-pressed="' + editing + '">' + ic(editing ? 'check' : 'edit', 14) + (editing ? '完成' : '編輯') + '</button></span></div>' +
+      (editing ? '<p class="tiny muted edit-hint">可以新增、刪除、上下移動或修改卡片。只存在這支手機，不會改到原本的行程資料。</p>' : '') +
+      timeline(day) +
+      (editing ? '<div class="plan-actions"><button class="btn btn-block add-stop" data-add>' + ic('plus', 16) + '新增行程</button>' +
+        (App.isCustomized(day) ? '<button class="btn btn-sm btn-danger" data-reset>' + ic('refresh', 14) + '還原這天原本的行程</button>' : '') + '</div>' : '') +
+    '</section>';
+  }
+
+  function stopForm(day, it) {
+    var isNew = !it;
+    U.form({
+      title: isNew ? '新增行程' : '編輯行程',
+      fields: [
+        { name: 'time', label: '時間（可空白）', type: 'time', value: it ? it.time : '' },
+        { name: 'name', label: '名稱', required: true, value: it ? it.name : '', placeholder: '例如：古宇利海洋塔' },
+        { name: 'category', label: '類別', type: 'select', value: it ? it.category : 'sight',
+          options: Object.keys(CAT).map(function (k) { return [k, CAT[k][0]]; }) },
+        { name: 'description', label: '簡介', value: it ? it.description : '', placeholder: '一句話說明，例如：看海、拍照' },
+        { name: 'place', label: 'Google Maps 地點', value: it ? App.placeQuery(it) : '', placeholder: '店名或地址，日文最準',
+          help: '有填才會出現「地圖」「導航」按鈕' },
+        { name: 'notes', label: '備註', type: 'textarea', rows: 2, value: it ? it.notes : '' }
+      ],
+      submitLabel: isNew ? '新增' : '儲存',
+      onSave: function (o) {
+        if (isNew) { App.addItem(day, o); U.toast('已新增'); }
+        else { App.editItem(day, it.id, o); U.toast('已儲存'); }
+        App.rerender();
+      },
+      onDelete: isNew ? null : function () { App.removeItem(day, it.id); U.toast('已刪除'); App.rerender(); },
+      deleteConfirm: '確定要刪除「' + (it ? it.name : '') + '」嗎？'
+    });
+  }
+  function findItem(id) { var d = T.days[App.selectedDay()]; return { day: d, it: App.dayItems(d).filter(function (x) { return x.id === id; })[0] }; }
+
   App.register('home', {
     render: function () {
       var idx = App.selectedDay(), day = T.days[idx], prog = App.dayProgress(day);
       return header(day) + dateStrip(idx) + todoBanner() + travelInfo() +
         '<div class="home-cols"><div class="main-col">' +
         nextStopCard(day) +
-        '<section class="section"><div class="section-title"><h2>今日行程</h2><span class="hand">Today\'s Journey · ' + prog.done + '/' + prog.total + '</span></div>' +
-        timeline(day) + '</section></div>' +
+        planSection(day, prog) + '</div>' +
         '<div class="side"><section class="section">' + staySection(day, idx) + '</section></div></div>';
     },
     bind: function (root) {
@@ -255,6 +303,17 @@
       root.addEventListener('click', function (e) {
         var b = e.target.closest('button'); if (!b) return;
         if (b.dataset.day) { App.selectDay(+b.dataset.day); open = {}; App.rerender(); }
+        else if (b.hasAttribute('data-editmode')) { editing = !editing; App.rerender(); }
+        else if (b.dataset.move) { App.moveItem(T.days[App.selectedDay()], b.dataset.id, Number(b.dataset.move)); App.rerender(); }
+        else if (b.dataset.edit) { var f1 = findItem(b.dataset.edit); if (f1.it) stopForm(f1.day, f1.it); }
+        else if (b.dataset.del) {
+          var f2 = findItem(b.dataset.del);
+          if (f2.it && confirm('確定要刪除「' + f2.it.name + '」嗎？')) { App.removeItem(f2.day, f2.it.id); U.toast('已刪除'); App.rerender(); }
+        }
+        else if (b.hasAttribute('data-add')) stopForm(T.days[App.selectedDay()], null);
+        else if (b.hasAttribute('data-reset')) {
+          if (confirm('確定要還原這天原本的行程嗎？自己新增的卡片會被刪除。')) { App.resetDay(T.days[App.selectedDay()]); U.toast('已還原'); App.rerender(); }
+        }
         else if (b.dataset.act === 'info') { S.set('home.infoOpen', !S.get('home.infoOpen', false)); App.rerender(); }
         else if (b.dataset.open) { open[b.dataset.open] = !open[b.dataset.open]; App.rerender(); }
         else if (b.dataset.done) {

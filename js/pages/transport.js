@@ -98,7 +98,7 @@
 
   function route() {
     var idx = routeDayIndex(), day = T.days[idx];
-    var stops = day.itinerary.filter(function (it) { return it.navigable; });
+    var stops = App.dayItems(day).filter(function (it) { return it.navigable; });
     var a = App.accommodation(day.accommodationId);
     var points = stops.map(App.routePoint).filter(Boolean);
     var full = points.length ? U.routeUrl(points) : '';
@@ -189,7 +189,7 @@
   });
 
   function showStop(id) {
-    var it = null; T.days.forEach(function (d) { d.itinerary.forEach(function (x) { if (x.id === id) it = x; }); });
+    var it = null; T.days.forEach(function (d) { App.dayItems(d).forEach(function (x) { if (x.id === id) it = x; }); });
     if (!it) return;
     var u = App.navUrl(it), m = App.mapUrl(it);
     U.openSheet(it.name, '<p class="muted small" style="margin-top:0">' + esc(it.description) + '</p>' +

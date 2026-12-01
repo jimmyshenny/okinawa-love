@@ -167,6 +167,22 @@ h1, h2, h3 { font-family: var(--serif); margin: 0; line-height: 1.35; }
 .tl-photos img { width: 96px; height: 72px; object-fit: cover; border-radius: 8px; }
 .tl-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 10px 10px 14px; }
 .tl-actions .left { display: flex; align-items: center; gap: 6px; }
+.plan .section-title { align-items: center; }
+.plan .section-title h2 { white-space: nowrap; }
+.plan-meta { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.plan-meta .hand { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.plan-meta .btn { flex: none; white-space: nowrap; }
+.plan-meta .plan-count { flex: none; margin-left: -4px; }
+.edit-hint { margin: -4px 0 10px; }
+.is-editing .tl-card { border-style: dashed; border-color: var(--mist); }
+.tl-edit { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 10px 10px; padding-top: 10px; border-top: 1px dashed var(--sand); }
+.tl-ebtn { min-height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper-2); color: var(--ocean); font-size: 11px; line-height: 1.2;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 2px; white-space: nowrap; }
+.tl-ebtn:active { transform: scale(.96); }
+.tl-ebtn[disabled] { opacity: .35; }
+.tl-ebtn.danger { color: #9A4F35; border-color: #E3C3B3; }
+.plan-actions { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 4px; }
+.add-stop { border: 1.5px dashed var(--ocean); color: var(--ocean); min-height: 48px; }
 /* 行程卡右下角的圓形按鈕：地圖（店家頁）・導航（路線） */
 .round-btn { width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--mist); background: #fff; color: var(--ocean);
   display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; text-decoration: none; flex: none; }
