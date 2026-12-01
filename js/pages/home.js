@@ -72,6 +72,12 @@
     return '<div class="tl-drive' + (label ? ' tl-depart' : '') + '" aria-label="' + (label ? label + ' ' : '到下一站') + esc(t) + '">' + ic(isWalk(t) ? 'walk' : 'car', 11) + '<span>' + (label ? esc(label) + ' · ' : '') + esc(t) + '</span></div>';
   }
 
+  // 「從飯店出發」車程：前一站跟原本一樣（或排到第一站）才顯示
+  function departShown(items, i, nb) {
+    var it = items[i]; if (!has(it.departDrive)) return false;
+    return i === 0 || nb.prev[it.id] === items[i - 1].id;
+  }
+
   function nextStopCard(day) {
     var ns = App.nextStop(day);
     if (!ns) return '';
@@ -83,7 +89,7 @@
     if (has(it.time)) sub.push('預計 ' + esc(it.time));
     var items = App.dayItems(day), nb = App.origNeighbors(day), prevIt = ns.index > 0 ? items[ns.index - 1] : null;
     var prevT = prevIt && nb.next[prevIt.id] === it.id ? prevIt.driveTime : '';
-    if (has(it.departDrive) && ns.index === 0) sub.push('從飯店出發 ' + esc(it.departDrive));
+    if (departShown(items, ns.index, nb)) sub.push('從飯店出發 ' + esc(it.departDrive));
     else if (has(prevT)) sub.push((isWalk(prevT) ? '' : '車程 ') + esc(prevT));
     if (ns.late) sub.push('已超過預計時間，到了記得按「完成」');
     if (!sub.length) sub.push(ns.label === '當日第一站' ? '這天的第一個行程' : '完成目前這站後會自動更新');
@@ -145,8 +151,8 @@
     if (!items.length) return '<div class="empty">' + (App.isCustomized(day) ? '這一天的行程都刪掉了，按「編輯」→「新增行程」加回來。' : '這一天的行程還沒排好，之後在 data.js 補上就會出現在這裡。') + '</div>';
     var ns = App.nextStop(day), nextIdx = ns && App.isToday(day) && ns.item ? ns.index : -1;
     return '<ol class="timeline">' + items.map(function (it, i) {
-      var showDepart = has(it.departDrive) && i === 0;
-      var nextIt = items[i + 1], showDrive = nextIt && has(it.driveTime) && nb.next[it.id] === nextIt.id;
+      var showDepart = departShown(items, i, nb);
+      var nextIt = items[i + 1], showDrive = nextIt && has(it.driveTime) && nb.next[it.id] === nextIt.id && !departShown(items, i + 1, nb);
       var done = App.isDone(it.id), isOpen = !!open[it.id], cat = CAT[it.category] || ['行程', 'sand'];
       var url = it.navigable ? App.navUrl(it) : '', mapU = it.navigable ? App.mapUrl(it) : '';
       var r = it.restaurantId ? App.restaurant(it.restaurantId) : null;
