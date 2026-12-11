@@ -93,7 +93,7 @@ window.Store = (function () {
     var data = {}; allKeys().forEach(function (k) { data[k] = get(k); });
     var out = { app: 'okinawa-love', version: 1, exportedAt: new Date().toISOString(), data: data, photos: {} };
     if (!includePhotos) return Promise.resolve(out);
-    var photos = get('photos', []);
+    var photos = get('photos', []).concat([{ id: 'vjw:shenny' }, { id: 'vjw:jimmy' }]);  // 入境 QR Code 截圖也一起備份
     return Promise.all(photos.map(function (p) {
       return getPhotoBlob(p.id).then(function (b) { if (b) return blobToDataUrl(b).then(function (d) { out.photos[p.id] = d; }); });
     })).then(function () { return out; });

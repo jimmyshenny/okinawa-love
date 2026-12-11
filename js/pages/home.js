@@ -177,7 +177,8 @@
           '<div class="tl-actions"><div class="left">' +
             '<button class="btn btn-sm done-btn" data-done="' + esc(it.id) + '" aria-pressed="' + done + '">' + (done ? ic('check', 14) + '已完成' : '完成') + '</button>' +
             '<button class="more-btn" data-open="' + esc(it.id) + '" aria-expanded="' + isOpen + '">' + (isOpen ? '收合' : '詳細') + ic(isOpen ? 'up' : 'chevron', 14) + '</button></div>' +
-            (mapU || url ? '<div class="left">' +
+            (it.vjwQr || mapU || url ? '<div class="left">' +
+              (it.vjwQr ? '<button class="round-btn primary" data-vjw aria-label="叫出 Visit Japan Web 入境 QR Code">' + ic('qr', 18) + '<span>QR</span></button>' : '') +
               (mapU ? '<a class="round-btn" href="' + esc(mapU) + '" target="_blank" rel="noopener" aria-label="在 Google Maps 查看 ' + esc(it.name) + '">' + ic('map', 18) + '<span>地圖</span></a>' : '') +
               (url ? '<a class="round-btn primary" href="' + esc(url) + '" target="_blank" rel="noopener" aria-label="導航到 ' + esc(it.name) + '">' + ic('nav', 18) + '<span>導航</span></a>' : '') + '</div>' : '') +
           '</div>' +
@@ -327,6 +328,7 @@
           if (on) { var d = T.days[App.selectedDay()]; U.toast(App.dayProgress(d).complete ? '今天的行程全部完成，印章解鎖！' : '已完成，下一站已更新'); }
         }
         else if (b.dataset.priv) editPrivate(b.dataset.priv, b.dataset.label);
+        else if (b.hasAttribute('data-vjw')) showVjw();
       });
     }
   });
@@ -339,4 +341,48 @@
     });
   }
   App.editPrivate = editPrivate;
+
+  /* ---------- Visit Japan Web 入境 QR Code 截圖 ----------
+     截圖只存在這支手機的 IndexedDB（不會上傳到 GitHub），id：vjw:shenny / vjw:jimmy */
+  var vjwWho = S.get('vjw.who', 'shenny');
+  function showVjw() {
+    var C = T.couple || { a: 'Jimmy', b: 'Shenny' };
+    var people = [['shenny', C.b], ['jimmy', C.a]];
+    var root = U.openSheet('入境 QR Code', '<div class="vjw-box"></div>');
+    var box = root.querySelector('.vjw-box');
+    function draw() {
+      var id = 'vjw:' + vjwWho, name = people.filter(function (p) { return p[0] === vjwWho; })[0][1];
+      S.getPhotoUrl(id).catch(function () { return ''; }).then(function (src) {
+        box.innerHTML =
+          '<div class="seg" role="tablist" aria-label="選擇誰的 QR Code">' + people.map(function (p) {
+            return '<button type="button" role="tab" data-who="' + p[0] + '" aria-selected="' + (p[0] === vjwWho) + '">' + esc(p[1]) + '</button>';
+          }).join('') + '</div>' +
+          (src
+            ? '<figure class="vjw-qr"><img src="' + esc(src) + '" alt="' + esc(name) + ' 的 Visit Japan Web 入境 QR Code"></figure>' +
+              '<p class="tiny muted" style="margin:0;text-align:center">把螢幕亮度調高，再給海關掃描</p>' +
+              '<div class="btn-row"><label class="btn" style="cursor:pointer">' + ic('refresh', 16) + '更換截圖<input type="file" accept="image/*" class="sr-only" data-vjwfile></label>' +
+              '<button type="button" class="btn btn-danger" data-vjwdel>' + ic('trash', 16) + '刪除</button></div>'
+            : '<div class="vjw-empty">' + ic('qr', 40) + '<p style="margin:0">還沒有 ' + esc(name) + ' 的 QR Code 截圖</p>' +
+              '<p class="tiny muted" style="margin:0">在 Visit Japan Web 顯示入境 QR Code 後截圖，再從這裡上傳</p></div>' +
+              '<label class="btn btn-primary btn-block" style="cursor:pointer">' + ic('up', 16) + '上傳 ' + esc(name) + ' 的截圖<input type="file" accept="image/*" class="sr-only" data-vjwfile></label>') +
+          '<p class="tiny muted" style="margin:0">截圖只存在這支手機，不會上傳到 GitHub。兩人的都可以存在同一支手機，用上面切換。</p>';
+      });
+    }
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.who) { vjwWho = b.dataset.who; S.set('vjw.who', vjwWho); draw(); }
+      else if (b.hasAttribute('data-vjwdel')) {
+        if (confirm('確定要刪除這張 QR Code 截圖嗎？')) S.deletePhoto('vjw:' + vjwWho).then(function () { U.toast('已刪除'); draw(); });
+      }
+    });
+    box.addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0]; if (!f) return;
+      // 存原圖不壓縮，QR Code 才不會糊掉
+      S.deletePhoto('vjw:' + vjwWho).then(function () { return S.putPhoto('vjw:' + vjwWho, f); })
+        .then(function () { U.toast('已存好'); draw(); })
+        .catch(function () { U.toast('儲存失敗，請再試一次'); });
+    });
+    draw();
+  }
+  App.showVjw = showVjw;
 })();

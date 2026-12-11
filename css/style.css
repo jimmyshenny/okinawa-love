@@ -385,3 +385,10 @@ h1, h2, h3 { font-family: var(--serif); margin: 0; line-height: 1.35; }
 .shop-row .pill { flex: none; margin-top: 1px; }
 .shop-row .grow { flex: 1; min-width: 0; }
 .shop-row b { font-size: 14px; }
+
+/* Visit Japan Web 入境 QR Code */
+.vjw-box { display: flex; flex-direction: column; gap: 12px; }
+.vjw-qr { margin: 0; padding: 12px; border-radius: var(--r); background: #fff; border: 1px solid var(--mist); }
+.vjw-qr img { display: block; width: 100%; max-height: 70vh; object-fit: contain; }
+.vjw-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 16px; border: 1.5px dashed var(--sand); border-radius: var(--r); text-align: center; color: var(--ocean); }
+.vjw-empty p { color: var(--ink); }
