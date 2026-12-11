@@ -352,17 +352,17 @@ window.TRIP = (function () {
     'r-jun': ['images/list/jun.jpg', 'Google Maps'],
     'b-donki': ['images/list/donki.jpg', 'Google Maps'],
     'b-parco': ['images/list/parco.jpg', 'Google Maps'],
-    's-churaumi': ['https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/Main_tank_of_the_Kuroshio_Sea_in_Okinawa_Churaumi_Aquarium.JPG/960px-Main_tank_of_the_Kuroshio_Sea_in_Okinawa_Churaumi_Aquarium.JPG', 'そらみみ／Wikimedia Commons（CC BY-SA 4.0）'],
-    's-sesoko': ['https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/%E7%80%AC%E5%BA%95%E3%83%93%E3%83%BC%E3%83%81.jpg/960px-%E7%80%AC%E5%BA%95%E3%83%93%E3%83%BC%E3%83%81.jpg', 'へいへ／Wikimedia Commons（CC BY-SA 4.0）'],
-    's-senaga': ['https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Umikaji_Terrace_Senagajima.jpg/960px-Umikaji_Terrace_Senagajima.jpg', 'Kugel／Wikimedia Commons（CC BY-SA 4.0）'],
-    's-americanvillage': ['https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/P_%E6%97%A5%E6%9C%AC_Japan_%E6%B2%96%E7%B9%A9_OKINAWA_Mihama_the_Beach_Tower_Hotel_room_balcony_view_Vessel_Hotel_n_%E7%BE%8E%E5%9C%8B%E6%9D%91_American_Village_morning_January_2025_R12S_03.jpg/960px-P_%E6%97%A5%E6%9C%AC_Japan_%E6%B2%96%E7%B9%A9_OKINAWA_Mihama_the_Beach_Tower_Hotel_room_balcony_view_Vessel_Hotel_n_%E7%BE%8E%E5%9C%8B%E6%9D%91_American_Village_morning_January_2025_R12S_03.jpg', 'Naha Mama Pavilionz／Wikimedia Commons（CC0）'],
-    's-naminoue': ['https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/111204_Naminoue_Beach_and_Naminoue-gu_Naha_Okinawa_pref_Japan04s3.jpg/960px-111204_Naminoue_Beach_and_Naminoue-gu_Naha_Okinawa_pref_Japan04s3.jpg', '663highland／Wikimedia Commons（CC BY 2.5）'],
-    's-daruma': ['https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Seiraiin20151008_13.jpg/960px-Seiraiin20151008_13.jpg', 'Haruo.takagi／Wikimedia Commons（CC BY-SA 4.0）'],
-    'it-d2-3': ['https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Gyokusendo_Cave_-_panoramio.jpg/960px-Gyokusendo_Cave_-_panoramio.jpg', 'FoxyStranger Kawasaki／Wikimedia Commons（CC BY-SA 3.0）'],
-    'it-d6-1': ['https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Kouri_Bridge_20150212.jpg/960px-Kouri_Bridge_20150212.jpg', 'Suicasmo／Wikimedia Commons（CC BY-SA 4.0）'],
-    'it-d6-5': ['https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6c/Heart-shaped_rocks_at_Kouri_Island_202006.jpg/960px-Heart-shaped_rocks_at_Kouri_Island_202006.jpg', 'Kugel／Wikimedia Commons（CC BY-SA 4.0）'],
-    'it-d6-a': ['https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Okinawa_Ocean_Expo_Park_Emerald_Beach_hdsr_Vlux5_04.jpg/960px-Okinawa_Ocean_Expo_Park_Emerald_Beach_hdsr_Vlux5_04.jpg', 'Hyppolyte de Saint-Rambert／Wikimedia Commons（CC BY 4.0）'],
-    'it-d6-b': ['https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Bise_Fukugi_Tree_Road_01.JPG/960px-Bise_Fukugi_Tree_Road_01.JPG', 'Abasaa／Wikimedia Commons（公有領域）']
+    's-churaumi': ['images/list/churaumi.jpg', 'そらみみ／Wikimedia Commons（CC BY-SA 4.0）'],
+    's-sesoko': ['images/list/sesoko.jpg', 'へいへ／Wikimedia Commons（CC BY-SA 4.0）'],
+    's-senaga': ['images/list/senaga.jpg', 'Kugel／Wikimedia Commons（CC BY-SA 4.0）'],
+    's-americanvillage': ['images/list/americanvillage.jpg', 'Naha Mama Pavilionz／Wikimedia Commons（CC0）'],
+    's-naminoue': ['images/list/naminoue.jpg', '663highland／Wikimedia Commons（CC BY 2.5）'],
+    's-daruma': ['images/list/daruma.jpg', 'Haruo.takagi／Wikimedia Commons（CC BY-SA 4.0）'],
+    'it-d2-3': ['images/list/it-d2-3.jpg', 'FoxyStranger Kawasaki／Wikimedia Commons（CC BY-SA 3.0）'],
+    'it-d6-1': ['images/list/it-d6-1.jpg', 'Suicasmo／Wikimedia Commons（CC BY-SA 4.0）'],
+    'it-d6-5': ['images/list/it-d6-5.jpg', 'Kugel／Wikimedia Commons（CC BY-SA 4.0）'],
+    'it-d6-a': ['images/list/it-d6-a.jpg', 'Hyppolyte de Saint-Rambert／Wikimedia Commons（CC BY 4.0）'],
+    'it-d6-b': ['images/list/it-d6-b.jpg', 'Abasaa／Wikimedia Commons（公有領域）']
   };
   restaurants.forEach(function (r) { var p = listPhotos[r.id]; if (p && !r.photo) { r.photo = p[0]; r.photoCredit = p[1]; } });
 
