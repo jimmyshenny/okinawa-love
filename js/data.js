@@ -463,6 +463,8 @@ window.TRIP = (function () {
       detail: '2/24 前（沖繩時間）可免費取消，2/25 起不可退款。' },
     { id: 'todo-cancel-azat', date: '2027-02-21', title: '取消期限：HOTEL AZAT 2/26 後只能部分退款',
       detail: '2/26 前（沖繩時間）可免費取消；2/27–2/28 只能部分退款；3/1 起不可退款。' },
+    { id: 'todo-insurance', date: '2027-02-23', title: '辦旅平險',
+      detail: '出發前一週辦好，保期涵蓋 3/2–3/10，兩人都要保。順便看一下有沒有含海外突發疾病、班機延誤、行李延誤和租車相關的保障。' },
     { id: 'todo-checkin-flight', date: '2027-02-28', title: '星宇 JX870 線上報到',
       detail: '2/28 11:40 起開放（起飛前 48 小時），兩人都要辦，登機證存在手機。', link: 'https://www.starlux-airlines.com/zh-TW/check-in-fly/check-in-now/online-check-in', linkLabel: '星宇線上報到' }
   ];
