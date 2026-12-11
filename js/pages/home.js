@@ -46,8 +46,18 @@
       if (r.needReservation && r.reserveOn && r.reserveOn <= today && r.status !== 'reserved' && r.status !== 'visited') due.push('訂位：' + r.name + '（開放訂位了）');
     });
     if (!due.length) return '';
-    return '<a href="#/tools/bookings" class="card card-pad" style="display:flex;gap:10px;align-items:center;margin:0 var(--page-pad) 14px;text-decoration:none;border-left:4px solid #E8A87C">' +
-      ic('info', 20) + '<span style="flex:1"><b>待辦提醒</b><br><span class="small">' + due.map(esc).join('<br>') + '</span></span>' + ic('right', 16) + '</a>';
+    var box = 'display:flex;gap:10px;align-items:center;margin:0 var(--page-pad) 14px;text-decoration:none;border-left:4px solid #E8A87C';
+    // 出發後：縮成一行，不擋住「今日第一站」
+    if (today >= T.startDate) {
+      return '<a href="#/tools/bookings" class="card" style="' + box + ';padding:10px 14px">' +
+        ic('info', 16) + '<span class="small" style="flex:1">出發前待辦還有 ' + due.length + ' 項沒打勾</span>' + ic('right', 16) + '</a>';
+    }
+    // 出發前：最多列 3 條，其餘收起來
+    var MAX = 3, shown = due.slice(0, MAX), more = due.length - shown.length;
+    return '<a href="#/tools/bookings" class="card card-pad" style="' + box + '">' +
+      '<span style="align-self:flex-start;margin-top:2px">' + ic('info', 20) + '</span>' +
+      '<span style="flex:1"><b>待辦提醒</b><br><span class="small">' + shown.map(esc).join('<br>') +
+      (more > 0 ? '<br><span class="muted">還有 ' + more + ' 項…</span>' : '') + '</span></span>' + ic('right', 16) + '</a>';
   }
 
   function travelInfo() {
