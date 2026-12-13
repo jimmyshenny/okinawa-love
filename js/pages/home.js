@@ -271,7 +271,7 @@
     return '<section class="section plan' + (editing ? ' is-editing' : '') + '"><div class="section-title"><h2>今日行程</h2>' +
         '<span class="plan-meta"><span class="hand">Today\'s Journey ·</span><span class="hand plan-count">' + prog.done + '/' + prog.total + '</span>' +
         '<button class="btn btn-sm' + (editing ? ' btn-primary' : '') + '" data-editmode aria-pressed="' + editing + '">' + ic(editing ? 'check' : 'edit', 14) + (editing ? '完成' : '編輯') + '</button></span></div>' +
-      (editing ? '<p class="tiny muted edit-hint">可以新增、刪除、上下移動或修改卡片。只存在這支手機，不會改到原本的行程資料。</p>' : '') +
+      (editing ? '<p class="tiny muted edit-hint">可以新增、刪除、上下移動或修改卡片。' + (Sync.active() ? '會同步給對方，' : '只存在這支手機，') + '不會改到原本的行程資料。</p>' : '') +
       timeline(day) +
       (editing ? '<div class="plan-actions"><button class="btn btn-block add-stop" data-add>' + ic('plus', 16) + '新增行程</button>' +
         (App.isCustomized(day) ? '<button class="btn btn-sm btn-danger" data-reset>' + ic('refresh', 14) + '還原這天原本的行程</button>' : '') + '</div>' : '') +
@@ -345,15 +345,15 @@
 
   function editPrivate(key, label) {
     U.form({
-      title: label, submitLabel: '儲存在這支手機',
-      fields: [{ name: 'value', label: label, value: App.priv(key), help: '只會存在這支手機的瀏覽器裡，不會上傳到 GitHub。' }],
+      title: label, submitLabel: Sync.active() ? '儲存' : '儲存在這支手機',
+      fields: [{ name: 'value', label: label, value: App.priv(key), help: Sync.active() ? '只會同步到你們兩人的手機，不會上傳到 GitHub。' : '只會存在這支手機的瀏覽器裡，不會上傳到 GitHub。' }],
       onSave: function (o) { S.update('private', {}, function (p) { if (o.value) p[key] = o.value; else delete p[key]; }); App.rerender(); }
     });
   }
   App.editPrivate = editPrivate;
 
   /* ---------- Visit Japan Web 入境 QR Code 截圖 ----------
-     截圖只存在這支手機的 IndexedDB（不會上傳到 GitHub），id：vjw:shenny / vjw:jimmy */
+     截圖存在手機的 IndexedDB；登入同步後也會傳到私人 bucket（不會上傳到 GitHub），id：vjw:shenny / vjw:jimmy */
   var vjwWho = S.get('vjw.who', 'shenny');
   function showVjw() {
     var C = T.couple || { a: 'Jimmy', b: 'Shenny' };
@@ -375,7 +375,7 @@
             : '<div class="vjw-empty">' + ic('qr', 40) + '<p style="margin:0">還沒有 ' + esc(name) + ' 的 QR Code 截圖</p>' +
               '<p class="tiny muted" style="margin:0">在 Visit Japan Web 顯示入境 QR Code 後截圖，再從這裡上傳</p></div>' +
               '<label class="btn btn-primary btn-block" style="cursor:pointer">' + ic('up', 16) + '上傳 ' + esc(name) + ' 的截圖<input type="file" accept="image/*" class="sr-only" data-vjwfile></label>') +
-          '<p class="tiny muted" style="margin:0">截圖只存在這支手機，不會上傳到 GitHub。兩人的都可以存在同一支手機，用上面切換。</p>';
+          '<p class="tiny muted" style="margin:0">' + (Sync.active() ? '截圖會同步到兩人的手機（私人空間，不會上傳到 GitHub）。看過一次之後，沒網路也能打開。' : '截圖只存在這支手機，不會上傳到 GitHub。兩人的都可以存在同一支手機，用上面切換。') + '</p>';
       });
     }
     box.addEventListener('click', function (e) {

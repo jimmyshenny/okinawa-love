@@ -1,9 +1,9 @@
 /* 離線支援：打開過一次網站後，沒網路也能看行程。
    修改網站檔案後，把 VERSION 數字加 1，手機才會拿到新版。 */
-var VERSION = 'okinawa-love-v94';
+var VERSION = 'okinawa-love-v95';
 var SHELL = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest',
-  'js/data.js', 'js/store.js', 'js/ui.js', 'js/app.js',
+  'js/data.js', 'js/store.js', 'js/sync.js', 'js/ui.js', 'js/app.js',
   'js/pages/home.js', 'js/pages/transport.js', 'js/pages/food.js', 'js/pages/tools.js', 'js/pages/memories.js',
   'icons/icon.svg', 'images/stays/azat.jpg', 'images/stays/azat-room-1.jpg', 'images/stays/azat-room-2.jpg', 'images/stays/azat-room-3.jpg', 'images/stays/azat-room-4.jpg', 'images/stays/azat-room-5.jpg', 'images/stays/azat-room-6.jpg', 'images/stays/blisstia.jpg', 'images/stays/blisstia-room-1.jpg', 'images/stays/blisstia-room-2.jpg', 'images/stays/blisstia-room-3.jpg', 'images/stays/blisstia-room-4.jpg', 'images/stays/blisstia-room-5.jpg', 'images/stays/blisstia-room-6.jpg', 'images/stays/blisstia-room-7.jpg', 'images/stays/blisstia-room-8.jpg', 'images/stays/blisstia-room-9.jpg', 'images/stays/blisstia-room-10.jpg', 'images/stays/yukurina.jpg', 'images/stays/yukurina-room-1.jpg', 'images/stays/yukurina-room-2.jpg', 'images/stays/yukurina-room-3.jpg', 'images/stays/yukurina-room-4.jpg', 'images/stays/yukurina-room-5.jpg', 'images/stays/yukurina-room-6.jpg', 'images/stays/torifito.jpg', 'images/stays/torifito-room-1.jpg', 'images/stays/torifito-room-2.jpg', 'images/stays/torifito-room-3.jpg', 'images/stays/torifito-room-4.jpg', 'images/stays/torifito-room-5.jpg', 'images/stays/torifito-room-6.jpg', 'images/stays/torifito-room-7.jpg', 'images/stays/torifito-room-8.jpg', 'images/stays/torifito-room-9.jpg', 'icons/icon-192.png', 'icons/icon-512.png',
   'images/list/711-matcha.jpg', 'images/list/711-nama-choco.jpg', 'images/list/711-pudding.jpg', 'images/list/botanist.jpg', 'images/list/flipper.jpg', 'images/list/hajimari-cave.jpg', 'images/list/kokuto-chocolat.jpg', 'images/list/kouri-ocean-tower.jpg', 'images/list/lawson-milk-tea.jpg', 'images/list/mille-mele.jpg', 'images/list/minatogawa.jpg', 'images/list/motobu-genki.jpg', 'images/list/ryukyu-beach-club.jpg', 'images/list/tenkaippin-cup.jpg', 'images/list/lawson-mochi-roll.jpg', 'images/list/lawson-yogurt.jpg', 'images/list/lawson-ham-cheese.jpg', 'images/list/lawson-ramen.jpg', 'images/list/lawson-choco-bread.jpg', 'images/list/lawson-chips.jpg', 'images/list/lawson-pineapple.jpg',
@@ -24,8 +24,8 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);
   if (req.method !== 'GET') return;
-  // 天氣、匯率：一律走網路（離線時由頁面顯示提示）
-  if (/open-meteo\.com|er-api\.com/.test(url.hostname)) return;
+  // 天氣、匯率、Supabase 同步：一律走網路，Service Worker 不攔截
+  if (/open-meteo\.com|er-api\.com|supabase\.co/.test(url.hostname)) return;
   // 網站檔案：有網路就拿最新版（更新馬上看得到），沒網路才用快取
   if (url.origin === location.origin) {
     e.respondWith(caches.open(VERSION).then(function (cache) {

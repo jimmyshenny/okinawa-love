@@ -1,6 +1,6 @@
 /* =========================================================
    資料保存：一般資料存在 localStorage，照片存在 IndexedDB
-   之後若要兩人同步，可把這裡換成 Firebase / Supabase，
+   登入同步後（js/sync.js），每次寫入會自動排進上傳佇列；
    其他檔案只透過 Store.get / Store.set 存取資料。
    ========================================================= */
 window.Store = (function () {
@@ -13,9 +13,16 @@ window.Store = (function () {
       return raw === null ? fallback : JSON.parse(raw);
     } catch (e) { return fallback; }
   }
-  function set(key, value) {
+  function setLocal(key, value) {
     try { localStorage.setItem(PREFIX + key, JSON.stringify(value)); return true; }
     catch (e) { console.warn('儲存失敗', e); return false; }
+  }
+  // 一般寫入：存在手機，並通知同步（只同步兩人共用的資料，畫面設定之類不會上傳）
+  function set(key, value) {
+    var S = window.Sync, track = S && S.tracks(key), prev = track ? get(key, null) : null;
+    var ok = setLocal(key, value);
+    if (ok && track) { try { S.onLocalChange(key, prev, value); } catch (e) { console.warn('同步排程失敗', e); } }
+    return ok;
   }
   function update(key, fallback, fn) {
     var v = get(key, fallback); var r = fn(v); set(key, r === undefined ? v : r); return r === undefined ? v : r;
@@ -54,18 +61,30 @@ window.Store = (function () {
     });
   }
   var urlCache = {};
-  function putPhoto(id, blob) { persistPhotos(); return tx('readwrite', function (s) { return s.put(blob, id); }); }
+  function dropUrl(id) { if (urlCache[id]) { URL.revokeObjectURL(urlCache[id]); delete urlCache[id]; } }
+  // 只存在手機（從雲端下載回來的照片用這個，不會再上傳一次）
+  function putPhotoLocal(id, blob) { persistPhotos(); dropUrl(id); return tx('readwrite', function (s) { return s.put(blob, id); }); }
+  function putPhoto(id, blob) {
+    return putPhotoLocal(id, blob).then(function (r) { if (window.Sync) Sync.onPhotoSaved(id); return r; });
+  }
   function getPhotoUrl(id) {
     if (urlCache[id]) return Promise.resolve(urlCache[id]);
     return tx('readonly', function (s) { return s.get(id); }).then(function (blob) {
+      // 手機裡沒有：如果已登入同步，從雲端下載（之後就存在手機，離線也看得到）
+      if (!blob && window.Sync) return Sync.fetchPhoto(id);
+      return blob;
+    }).then(function (blob) {
       if (!blob) return '';
-      urlCache[id] = URL.createObjectURL(blob); return urlCache[id];
+      if (!urlCache[id]) urlCache[id] = URL.createObjectURL(blob);
+      return urlCache[id];
     });
   }
   function getPhotoBlob(id) { return tx('readonly', function (s) { return s.get(id); }); }
+  function photoIds() { return tx('readonly', function (s) { return s.getAllKeys(); }).then(function (k) { return k || []; }).catch(function () { return []; }); }
+  function dropPhotoLocal(id) { dropUrl(id); return tx('readwrite', function (s) { return s.delete(id); }).catch(function () {}); }
   function deletePhoto(id) {
-    if (urlCache[id]) { URL.revokeObjectURL(urlCache[id]); delete urlCache[id]; }
-    return tx('readwrite', function (s) { return s.delete(id); });
+    dropUrl(id);
+    return tx('readwrite', function (s) { return s.delete(id); }).then(function (r) { if (window.Sync) Sync.onPhotoDeleted(id); return r; });
   }
 
   // 壓縮照片：長邊最多 1600px，JPEG 品質 0.82
@@ -95,7 +114,8 @@ window.Store = (function () {
     if (!includePhotos) return Promise.resolve(out);
     var photos = get('photos', []).concat([{ id: 'vjw:shenny' }, { id: 'vjw:jimmy' }]);  // 入境 QR Code 截圖也一起備份
     return Promise.all(photos.map(function (p) {
-      return getPhotoBlob(p.id).then(function (b) { if (b) return blobToDataUrl(b).then(function (d) { out.photos[p.id] = d; }); });
+      return getPhotoBlob(p.id).then(function (b) { return b || (window.Sync ? Sync.fetchPhoto(p.id) : null); })  // 還沒下載到手機的照片，先從雲端拿
+        .then(function (b) { if (b) return blobToDataUrl(b).then(function (d) { out.photos[p.id] = d; }); });
     })).then(function () { return out; });
   }
   function importAll(obj) {
@@ -118,8 +138,9 @@ window.Store = (function () {
   }
 
   return {
-    get: get, set: set, update: update, uid: uid, persistPhotos: persistPhotos,
-    putPhoto: putPhoto, getPhotoUrl: getPhotoUrl, deletePhoto: deletePhoto, compressImage: compressImage,
+    get: get, set: set, setLocal: setLocal, update: update, uid: uid, persistPhotos: persistPhotos,
+    putPhoto: putPhoto, putPhotoLocal: putPhotoLocal, getPhotoUrl: getPhotoUrl, getPhotoBlob: getPhotoBlob, photoIds: photoIds,
+    deletePhoto: deletePhoto, dropPhotoLocal: dropPhotoLocal, compressImage: compressImage,
     exportAll: exportAll, importAll: importAll
   };
 })();

@@ -12,7 +12,8 @@
     ['guide', '出發準備', 'eSIM・入境・退稅・行李', 'plane', '#E4ECE7'],
     ['emergency', '緊急資訊', '110・119・保險', 'sos', '#F6E9E0'],
     ['bookings', '重要預約', '訂位・訂房一覽', 'lock', '#E7EEF1'],
-    ['backup', '資料備份', '匯出・匯入', 'backup', '#EFEBE0']
+    ['backup', '資料備份', '匯出・匯入', 'backup', '#EFEBE0'],
+    ['sync', '兩人同步', 'Jimmy・Shenny 共用資料', 'cloud', '#E7EEF1']
   ];
   var BUDGET_CATS = ['餐飲', '購物', '交通', '門票', '住宿', '其他'];
   var PACK_CATS = ['證件', '衣物', '電子用品', '盥洗用品', '藥品', '旅行用品', '其他', '搭機規定'];
@@ -171,6 +172,8 @@
   ];
   var PACK_SEED_V1 = 8; // 舊版就有的前 8 項（舊手機已經複製過，不再重複補）
   function seedKey(x) { return x[0] + '|' + x[2]; }
+  // 預設項目用固定的 id：兩支手機各自補上預設項目時，同步後不會變成兩份
+  function seedId(k) { var h = 5381; for (var i = 0; i < k.length; i++) h = ((h << 5) + h + k.charCodeAt(i)) >>> 0; return 'seed-' + h.toString(36); }
   function packList() {
     var list = S.get('packing', null), seeded = S.get('packing.seeded', null);
     if (!list) { list = []; seeded = []; }
@@ -188,7 +191,7 @@
       if (mark[k]) return;
       seeded.push(k); mark[k] = true; changed = true;
       if (exists[k]) return; // 自己已經加過同名項目，就不重複
-      list.push({ id: S.uid('p'), owner: x[0], cat: x[1], name: x[2], done: false });
+      list.push({ id: seedId(k), owner: x[0], cat: x[1], name: x[2], done: false });
     });
     if (changed || !S.get('packing', null)) S.set('packing', list);
     if (changed || !S.get('packing.seeded', null)) S.set('packing.seeded', seeded);
@@ -329,7 +332,7 @@
         (done ? '' : '<span class="pill ' + (t.date <= today ? 'dark' : 'sand') + '">' + resDate(t.date) + (t.date <= today ? ' 該做了' : ' 提醒') + '</span>') +
         '<br><span class="small muted">' + esc(t.detail) + '</span>' + (t.link ? '<br><a class="small" href="' + esc(t.link) + '"' + (/^http/.test(t.link) ? ' target="_blank" rel="noopener"' : '') + '>' + esc(t.linkLabel || '前往') + ' →</a>' : '') + '</span></div>';
     }).join('') + '</article>' : '';
-    return todoCard + '<p class="small muted" style="margin-top:0">' + ic('lock', 14) + ' 這裡的編號只存在這支手機，不會出現在 GitHub 上。兩支手機要各自填寫，或用「資料備份」互傳。</p>' +
+    return todoCard + '<p class="small muted" style="margin-top:0">' + ic('lock', 14) + (Sync.active() ? ' 這裡的編號只會同步到你們兩人的手機，不會出現在 GitHub 上。' : ' 這裡的編號只存在這支手機，不會出現在 GitHub 上。登入「兩人同步」後就會自動同步給對方。') + '</p>' +
       '<article class="card card-pad"><h3 style="font-size:16px">航班・租車</h3>' + row('去程訂位代號', 'flight:outbound:ref') + row('回程訂位代號', 'flight:return:ref') + row('租車預約編號', 'car:booking') + '</article>' +
       '<article class="card card-pad" style="margin-top:12px"><h3 style="font-size:16px">住宿</h3>' + stayRows + '</article>' +
       '<article class="card card-pad" style="margin-top:12px"><h3 style="font-size:16px;margin-bottom:6px">餐廳訂位</h3>' + (needRes.length ? needRes.map(function (r) {
@@ -358,15 +361,122 @@
   /* ---------- 備份 ---------- */
   function backup() {
     return '<article class="card card-pad" style="display:flex;flex-direction:column;gap:10px">' +
-      '<p class="small" style="margin:0">網站資料（記帳、清單、日記、照片…）都存在這支手機的瀏覽器裡。換手機、清除瀏覽器資料前，或想把資料傳給 Jimmy，請先匯出備份檔。</p>' +
+      '<p class="small" style="margin:0">' + (Sync.active() ? '已開啟兩人同步，資料會存在雲端。備份檔是額外的保險：建議旅行中每隔幾天匯出一次，存到自己的雲端硬碟。' : '網站資料（記帳、清單、日記、照片…）都存在這支手機的瀏覽器裡。換手機、清除瀏覽器資料前，請先匯出備份檔。登入「兩人同步」可以讓兩支手機自動共用資料。') + '</p>' +
       '<button class="btn btn-primary btn-block" data-export="0">' + ic('backup', 16) + '匯出備份（不含照片）</button>' +
       '<button class="btn btn-block" data-export="1">' + ic('camera', 16) + '匯出備份（含照片，檔案較大）</button>' +
       '<label class="btn btn-block" style="cursor:pointer">' + ic('up', 16) + '匯入備份檔<input type="file" id="import-file" accept="application/json,.json" class="sr-only"></label>' +
       '<p class="tiny muted" style="margin:0">匯入會覆蓋同名的資料。備份檔含私人資訊，請不要上傳到 GitHub。</p></article>';
   }
 
+  /* ---------- 兩人同步 ---------- */
+  function syncWhen(iso) {
+    if (!iso) return '還沒同步過';
+    var d = new Date(iso), mins = Math.round((Date.now() - d.getTime()) / 60000);
+    if (mins < 1) return '剛剛同步';
+    if (mins < 60) return mins + ' 分鐘前同步';
+    var hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    return (d.getMonth() + 1) + '/' + d.getDate() + '（' + '日一二三四五六'[d.getDay()] + '）' + hm + ' 同步';
+  }
+  function syncLabel() {
+    var st = Sync.state(), n = Sync.pendingCount();
+    if (!Sync.signedIn()) return st.status === 'expired' ? ['peach', '登入已過期'] : ['sand', '還沒登入'];
+    if (st.status === 'needjoin') return ['peach', '還沒加入家庭'];
+    if (st.status === 'syncing') return ['sand', '同步中…'];
+    if (st.status === 'offline') return ['sand', '離線中' + (n ? '・' + n + ' 項待上傳' : '')];
+    if (st.status === 'error') return ['peach', '同步失敗'];
+    return ['green', n ? n + ' 項待上傳' : '已同步'];
+  }
+  function syncCard() {
+    var l = syncLabel();
+    return '<a class="card card-pad" href="#/tools/sync" style="display:flex;align-items:center;gap:12px;text-decoration:none;margin-bottom:12px">' +
+      '<span class="ic" style="background:#E7EEF1;width:40px;height:40px;border-radius:12px;display:grid;place-items:center">' + ic('cloud', 20) + '</span>' +
+      '<span style="flex:1"><b>兩人同步</b><br><span class="small muted">' + (Sync.active() ? esc(syncWhen(Sync.state().lastSync)) : '登入後，兩支手機的資料會自動同步') + '</span></span>' +
+      '<span class="pill ' + l[0] + '">' + esc(l[1]) + '</span></a>';
+  }
+  function syncView() {
+    var st = Sync.state(), l = syncLabel();
+    if (!Sync.signedIn()) {
+      return (st.status === 'expired' ? '<p class="small" style="margin-top:0;color:var(--danger,#B5533C)">' + esc(st.message) + '</p>' : '') +
+        '<article class="card card-pad" style="display:flex;flex-direction:column;gap:12px">' +
+        '<p class="small" style="margin:0">登入後，日記、照片、記帳、清單、備忘錄、行程調整都會在兩支手機之間自動同步。沒網路時照常使用，有網路會自動補上傳。</p>' +
+        '<form class="form" id="sync-login" novalidate>' +
+          '<label class="field"><span>Email</span><input name="email" type="email" autocomplete="username" inputmode="email" required></label>' +
+          '<label class="field"><span>密碼</span><input name="password" type="password" autocomplete="current-password" required></label>' +
+          '<button class="btn btn-primary btn-block" type="submit">' + ic('cloud', 16) + '登入並開始同步</button></form>' +
+        '<p class="tiny muted" style="margin:0">用「鳴日之心 家庭小窩」同一組帳號登入。第一次登入時，這支手機原本的資料會合併上去，不會被刪掉。</p></article>';
+    }
+    if (st.status === 'needjoin') {
+      return '<article class="card card-pad" style="display:flex;flex-direction:column;gap:12px">' +
+        '<p class="small" style="margin:0">已登入 <b>' + esc(Sync.email()) + '</b>，但這個帳號還沒加入家庭。請另一半在「家庭小窩 → 設定」產生邀請碼，輸入在下面。</p>' +
+        '<form class="form" id="sync-join" novalidate><label class="field"><span>邀請碼</span><input name="code" autocomplete="off" autocapitalize="characters" placeholder="12 碼英數字" required></label>' +
+        '<button class="btn btn-primary btn-block" type="submit">加入家庭</button></form>' +
+        '<button class="btn btn-block" data-syncout>登出</button></article>';
+    }
+    var n = Sync.pendingCount();
+    return '<article class="card card-pad" style="display:flex;flex-direction:column;gap:10px">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>同步狀態</b><span class="pill ' + l[0] + '">' + esc(l[1]) + '</span></div>' +
+        '<p class="small" style="margin:0">' + esc(syncWhen(st.lastSync)) + (n && st.status !== 'offline' ? '・還有 ' + n + ' 項等著上傳' : '') + '</p>' +
+        (st.message && st.status !== 'idle' ? '<p class="small" style="margin:0;color:var(--ink-2)">' + esc(st.message) + '</p>' : '') +
+        '<button class="btn btn-primary btn-block" data-syncnow' + (st.status === 'syncing' ? ' disabled' : '') + '>' + ic('refresh', 16) + '立即同步</button>' +
+        '<p class="tiny muted" style="margin:0">打開網站、從背景切回來、每 20 秒都會自動檢查一次。</p></article>' +
+      '<article class="card card-pad" style="margin-top:12px;display:flex;flex-direction:column;gap:10px"><h3 style="font-size:16px">會同步的資料</h3>' +
+        '<p class="small" style="margin:0;line-height:1.7">日記、照片、入境 QR Code、記帳與預算、行李清單、購物清單、備忘錄、緊急聯絡人、重要預約編號、餐廳收藏與修改、行程勾選與調整、旅行印章、租車檢查、出發前待辦。</p>' +
+        '<p class="tiny muted" style="margin:0">只存在這支手機：目前選的日期、篩選條件、天氣與匯率快取。照片第一次看時會下載，之後離線也看得到。</p></article>' +
+      '<article class="card card-pad" style="margin-top:12px;display:flex;flex-direction:column;gap:10px"><h3 style="font-size:16px">帳號</h3>' +
+        '<p class="small" style="margin:0">' + esc(Sync.email()) + '</p>' +
+        '<div class="btn-row"><button class="btn" data-syncpw>' + ic('lock', 16) + '改密碼</button><button class="btn" data-syncout>登出</button></div>' +
+        '<p class="tiny muted" style="margin:0">登出後，這支手機的資料還在，只是不再同步。</p></article>';
+  }
+  function bindSync(root) {
+    var lf = root.querySelector('#sync-login');
+    if (lf) lf.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var em = lf.elements.email.value.trim(), pw = lf.elements.password.value;
+      if (!em || !pw) { U.toast('請輸入 Email 和密碼'); return; }
+      var btn = lf.querySelector('button'); btn.disabled = true; U.toast('登入中…');
+      Sync.signIn(em, pw).then(function () { U.toast(Sync.active() ? '已登入，開始同步' : '已登入，請輸入邀請碼加入家庭'); App.rerender(); })
+        .catch(function (err) { btn.disabled = false; U.toast(err.message); });
+    });
+    var jf = root.querySelector('#sync-join');
+    if (jf) jf.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var code = jf.elements.code.value.trim(); if (!code) { U.toast('請輸入邀請碼'); return; }
+      Sync.joinWithCode(code).then(function () { U.toast('已加入家庭，開始同步'); App.rerender(); })
+        .catch(function (err) { U.toast(err.message); });
+    });
+  }
+  function syncClick(b) {
+    if (b.hasAttribute('data-syncnow')) { Sync.syncNow().then(function () { var st = Sync.state(); U.toast(st.status === 'idle' ? '已同步' : (st.message || '同步失敗')); App.rerender(); }); App.rerender(); return true; }
+    if (b.hasAttribute('data-syncout')) {
+      var n = Sync.pendingCount();
+      if (!confirm(n ? '還有 ' + n + ' 項修改沒上傳，登出後這些修改只會留在這支手機。確定要登出嗎？' : '確定要登出嗎？這支手機的資料會保留。')) return true;
+      Sync.signOut(); U.toast('已登出'); App.rerender(); return true;
+    }
+    if (b.hasAttribute('data-syncpw')) {
+      U.form({ title: '改密碼', submitLabel: '更新密碼',
+        fields: [{ name: 'pw', label: '新密碼', type: 'password', required: true, help: '至少 6 個字' }, { name: 'pw2', label: '再輸入一次', type: 'password', required: true }],
+        onSave: function (o) {
+          if (o.pw !== o.pw2) { U.toast('兩次輸入的密碼不一樣'); return false; }
+          Sync.changePassword(o.pw).then(function () { U.toast('密碼已更新'); }).catch(function (err) { U.toast(err.message); });
+        } });
+      return true;
+    }
+    return false;
+  }
+  // 同步狀態改變時，如果正在看同步頁或工具箱首頁就更新
+  var lastSig = '';
+  Sync.on(function (st) {
+    var h = location.hash, sig = [st.status, st.message, st.lastSync && st.lastSync.slice(0, 16), Sync.pendingCount(), Sync.signedIn()].join('|');
+    if (sig === lastSig) return;
+    lastSig = sig;
+    if (h !== '#/tools/sync' && h !== '#/tools') return;
+    var a = document.activeElement;
+    if ((a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || document.querySelector('#sheet:not([hidden])')) return;
+    App.rerender();
+  });
+
   /* ---------- 頁面 ---------- */
-  var VIEWS = { guide: guide, budget: budget, weather: weatherHtml, packing: packing, shopping: shopping, notes: notes, emergency: emergency, bookings: bookings, backup: backup };
+  var VIEWS = { guide: guide, budget: budget, weather: weatherHtml, packing: packing, shopping: shopping, notes: notes, emergency: emergency, bookings: bookings, backup: backup, sync: syncView };
 
   App.register('tools', {
     render: function (p) {
@@ -376,13 +486,14 @@
           '<div><span class="deco">' + esc(t[2]) + '</span><h1>' + esc(t[1]) + '</h1></div></header><div class="section">' + VIEWS[t[0]]() + '</div>';
       }
       return '<header class="page-head"><div><span class="deco">Travel Kit</span><h1>旅行工具箱</h1></div></header>' +
-        '<div class="section"><h2 style="font-size:17px;margin-bottom:10px">更多工具</h2><div class="tool-grid">' + TOOLS.map(function (x) {
+        '<div class="section">' + syncCard() + '<h2 style="font-size:17px;margin-bottom:10px">更多工具</h2><div class="tool-grid">' + TOOLS.filter(function (x) { return x[0] !== 'sync'; }).map(function (x) {
           return '<a class="tool-card" href="#/tools/' + x[0] + '" style="text-decoration:none"><span class="ic" style="background:' + x[4] + '">' + ic(x[3], 20) + '</span><b>' + esc(x[1]) + '</b><span>' + esc(x[2]) + '</span></a>';
         }).join('') + '</div></div>' +
         '<div class="section">' + fxHtml() + '</div>';
     },
     bind: function (root) {
       bindFx(root);
+      bindSync(root);
       var pf = root.querySelector('#pack-add');
       if (pf) pf.addEventListener('submit', function (e) {
         e.preventDefault(); var name = pf.elements.name.value.trim(); if (!name) { U.toast('請輸入項目名稱'); return; }
@@ -400,6 +511,7 @@
       root.addEventListener('click', function (e) {
         var b = e.target.closest('button'); if (!b) return;
         var d = b.dataset;
+        if (syncClick(b)) return;
         if (d.dir) { S.update('fx.ui', {}, function (s) { s.dir = d.dir; s.amount = d.dir === 'j2t' ? '1000' : '100'; }); App.rerender(); }
         else if (d.q) { S.update('fx.ui', { dir: 'j2t' }, function (s) { s.amount = d.q; }); root.querySelector('#fx-amt').value = d.q; fxCalc(root); }
         else if (b.hasAttribute('data-fetchrate')) {

@@ -64,7 +64,7 @@ window.App = (function () {
   /* ---------- 行程完成狀態 ---------- */
   function isDone(itemId) { return !!S.get('done', {})[itemId]; }
   function toggleDone(itemId) { return S.update('done', {}, function (d) { d[itemId] = !d[itemId]; if (!d[itemId]) delete d[itemId]; })[itemId]; }
-  /* ---------- 自訂今日行程（新增／刪除／排序／編輯，只存在這支手機）----------
+  /* ---------- 自訂今日行程（新增／刪除／排序／編輯；登入同步後兩支手機共用）----------
      itin[日期] = { order:[id...], hidden:{id:true}, edits:{id:{...}}, custom:[{...}] }
      data.js 的原始行程不會被改；之後 data.js 更新，新增的項目也會自動出現 */
   function itinAll() { return S.get('itin', {}); }
@@ -237,7 +237,7 @@ window.App = (function () {
   function isFav(id) { return !!S.get('food.fav', {})[id]; }
   function toggleFav(id) { return S.update('food.fav', {}, function (f) { f[id] = !f[id]; if (!f[id]) delete f[id]; })[id]; }
 
-  /* ---------- 私人資訊（只存在這支手機） ---------- */
+  /* ---------- 私人資訊（不放進 GitHub；登入同步後只存在兩人的私人資料庫） ---------- */
   function priv(key) { return S.get('private', {})[key] || ''; }
 
   /* ---------- 天氣 ---------- */
