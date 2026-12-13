@@ -57,6 +57,63 @@
     });
   }
 
+  /* ---------- 快速記一筆（工具箱首頁）----------
+     幣別、分類記住上次的選擇（只存在這支手機）；日期預設：出發前／旅行中是首頁選的那一天 */
+  function defaultRecDay() { return App.tripStatus() === 'before' ? 0 : T.days[App.selectedDay()].day; }
+  function dayLabel(n) { n = Number(n); var d = T.days[n - 1]; return n === 0 ? '出發前' : 'Day ' + n + (d ? '（' + U.md(d.date) + '）' : ''); }
+  function quickRecHtml() {
+    var q = S.get('quick.rec', { currency: 'JPY', category: '餐飲' }), day = defaultRecDay();
+    var recs = S.get('budget', { records: [] }).records.filter(function (x) { return Number(x.day) === day; });
+    var dayTwd = 0, dayJpy = 0;
+    recs.forEach(function (x) { if (x.currency === 'TWD') dayTwd += Number(x.amount) || 0; else dayJpy += Number(x.amount) || 0; });
+    var r = rate(), sumTxt = recs.length ? (dayJpy ? U.money(dayJpy, 'JPY') : '') + (dayJpy && dayTwd ? ' + ' : '') + (dayTwd ? U.money(dayTwd, 'TWD') : '') +
+      (dayJpy && r ? '（約 ' + U.money(dayJpy * r + dayTwd, 'TWD') + '）' : '') : '還沒有花費';
+    return '<section class="card card-pad quick-rec" aria-labelledby="qr-title">' +
+      '<div class="section-title" style="margin:0"><h2 id="qr-title">快速記一筆</h2><span class="hand">Expense</span></div>' +
+      '<form id="qr-form" class="form" novalidate autocomplete="off">' +
+        '<div class="qr-amt"><div class="seg" role="group" aria-label="幣別">' +
+          '<button type="button" data-qcur="JPY" aria-pressed="' + (q.currency !== 'TWD') + '">¥ 日幣</button><button type="button" data-qcur="TWD" aria-pressed="' + (q.currency === 'TWD') + '">NT$ 台幣</button></div>' +
+          '<input class="big-input" name="amount" inputmode="decimal" placeholder="金額" aria-label="金額"></div>' +
+        '<span class="tiny muted" id="qr-twd" aria-live="polite"></span>' +
+        '<div class="qr-cats" role="group" aria-label="分類">' + BUDGET_CATS.map(function (c) {
+          return '<button type="button" data-qcat="' + esc(c) + '" aria-pressed="' + (q.category === c) + '">' + esc(c) + '</button>'; }).join('') + '</div>' +
+        '<div class="qr-row"><input name="note" placeholder="備註（選填）" aria-label="備註">' +
+          '<select name="day" aria-label="日期">' + [0].concat(T.days.map(function (d) { return d.day; })).map(function (n) {
+            return '<option value="' + n + '"' + (n === day ? ' selected' : '') + '>' + esc(dayLabel(n)) + '</option>'; }).join('') + '</select></div>' +
+        '<button class="btn btn-primary btn-block" type="submit">' + ic('plus', 16) + '記一筆</button>' +
+      '</form>' +
+      '<a class="qr-foot" href="#/tools/budget"><span class="small">' + esc(dayLabel(day).replace(/（.*/, '')) + '：' + esc(sumTxt) + '</span><span class="small">全部記帳 ' + ic('right', 14) + '</span></a>' +
+    '</section>';
+  }
+  function bindQuickRec(root) {
+    var f = root.querySelector('#qr-form'); if (!f) return;
+    var hint = root.querySelector('#qr-twd');
+    function cur() { return S.get('quick.rec', { currency: 'JPY', category: '餐飲' }); }
+    function showHint() {
+      var a = parseFloat(String(f.elements.amount.value).replace(/,/g, '')), r = rate();
+      hint.textContent = a > 0 && cur().currency !== 'TWD' && r ? '約 ' + U.money(a * r, 'TWD') : '';
+    }
+    f.elements.amount.addEventListener('input', showHint);
+    f.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-qcur],button[data-qcat]'); if (!b) return;
+      var q = cur();
+      if (b.dataset.qcur) q.currency = b.dataset.qcur; else q.category = b.dataset.qcat;
+      S.set('quick.rec', q);
+      f.querySelectorAll('[data-qcur]').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.qcur === q.currency); });
+      f.querySelectorAll('[data-qcat]').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.qcat === q.category); });
+      showHint();
+    });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var amt = parseFloat(String(f.elements.amount.value).replace(/,/g, ''));
+      if (!(amt > 0)) { U.toast('請輸入金額'); f.elements.amount.focus(); return; }
+      var q = cur(), rec = { id: S.uid('b'), day: Number(f.elements.day.value), category: q.category, currency: q.currency, amount: amt, note: f.elements.note.value.trim(), createdAt: new Date().toISOString() };
+      S.update('budget', { total: '', records: [] }, function (b) { b.records.push(rec); });
+      U.toast('已記帳：' + rec.category + ' ' + U.money(amt, rec.currency));
+      App.rerender();
+    });
+  }
+
   /* ---------- 旅遊預算 ---------- */
   function budget() {
     var b = S.get('budget', { total: '', records: [] }), r = rate();
@@ -97,7 +154,7 @@
   }
   function editRecord(rec) {
     // 出發前記的帳，日期預設「出發前」；旅行中預設首頁選的那一天
-    var isNew = !rec, today = App.tripStatus() === 'before' ? 0 : T.days[App.selectedDay()].day;
+    var isNew = !rec, today = defaultRecDay();
     rec = rec || { id: S.uid('b'), day: today, category: '餐飲', currency: 'JPY', amount: '', note: '' };
     U.form({
       title: isNew ? '記一筆' : '編輯花費',
@@ -389,13 +446,6 @@
     if (st.status === 'error') return ['peach', '同步失敗'];
     return ['green', n ? n + ' 項待上傳' : '已同步'];
   }
-  function syncCard() {
-    var l = syncLabel();
-    return '<a class="card card-pad" href="#/tools/sync" style="display:flex;align-items:center;gap:12px;text-decoration:none;margin-bottom:12px">' +
-      '<span class="ic" style="background:#E7EEF1;width:40px;height:40px;border-radius:12px;display:grid;place-items:center">' + ic('cloud', 20) + '</span>' +
-      '<span style="flex:1"><b>兩人同步</b><br><span class="small muted" data-syncwhen>' + (Sync.active() ? esc(syncWhen(Sync.state().lastSync)) : '登入後，兩支手機的資料會自動同步') + '</span></span>' +
-      '<span class="pill ' + l[0] + '" data-syncpill>' + esc(l[1]) + '</span></a>';
-  }
   function syncDetail() { var st = Sync.state(), n = Sync.pendingCount(); return syncWhen(st.lastSync) + (n && st.status !== 'offline' ? '・還有 ' + n + ' 項等著上傳' : ''); }
   function syncMsg() { var st = Sync.state(); return st.message && (st.status === 'offline' || st.status === 'error') ? st.message : ''; }
   function syncView() {
@@ -506,15 +556,20 @@
         return '<header class="page-head" style="flex-direction:column;align-items:flex-start;gap:0"><a class="tool-back" href="#/tools">' + ic('left', 16) + '工具箱</a>' +
           '<div><span class="deco">' + esc(t[2]) + '</span><h1>' + esc(t[1]) + '</h1></div></header><div class="section">' + VIEWS[t[0]]() + '</div>';
       }
+      // 版面：手機一欄（匯率 → 快速記帳 → 更多工具）；平板以上，匯率和快速記帳並排
       return '<header class="page-head"><div><span class="deco">Travel Kit</span><h1>旅行工具箱</h1></div></header>' +
-        '<div class="section">' + syncCard() + '<h2 style="font-size:17px;margin-bottom:10px">更多工具</h2><div class="tool-grid">' + TOOLS.filter(function (x) { return x[0] !== 'sync'; }).map(function (x) {
-          return '<a class="tool-card" href="#/tools/' + x[0] + '" style="text-decoration:none"><span class="ic" style="background:' + x[4] + '">' + ic(x[3], 20) + '</span><b>' + esc(x[1]) + '</b><span>' + esc(x[2]) + '</span></a>';
-        }).join('') + '</div></div>' +
-        '<div class="section">' + fxHtml() + '</div>';
+        '<div class="section tools-top">' + fxHtml() + quickRecHtml() + '</div>' +
+        '<div class="section"><h2 style="font-size:17px;margin-bottom:10px">更多工具</h2><div class="tool-grid tool-grid-home">' + TOOLS.map(function (x) {
+          var sub = x[0] === 'sync'
+            ? '<span data-syncwhen>' + esc(Sync.active() ? syncWhen(Sync.state().lastSync) : '登入後自動同步') + '</span><span class="pill ' + syncLabel()[0] + '" data-syncpill>' + esc(syncLabel()[1]) + '</span>'
+            : '<span>' + esc(x[2]) + '</span>';
+          return '<a class="tool-card" href="#/tools/' + x[0] + '" style="text-decoration:none"><span class="ic" style="background:' + x[4] + '">' + ic(x[3], 20) + '</span><b>' + esc(x[1]) + '</b>' + sub + '</a>';
+        }).join('') + '</div></div>';
     },
     bind: function (root) {
       bindFx(root);
       bindSync(root);
+      bindQuickRec(root);
       var pf = root.querySelector('#pack-add');
       if (pf) pf.addEventListener('submit', function (e) {
         e.preventDefault(); var name = pf.elements.name.value.trim(); if (!name) { U.toast('請輸入項目名稱'); return; }
