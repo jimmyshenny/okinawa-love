@@ -23,7 +23,8 @@ window.App = (function () {
     var y = window.scrollY;
     current = r;
     try {
-      root.innerHTML = '<div class="page page-' + r.name + '">' + page.render(r.params) + '</div>';
+      // 換頁才有淡入動畫；同一頁重新整理內容（勾選、同步到新資料）不閃
+      root.innerHTML = '<div class="page page-' + r.name + (changed ? '' : ' no-anim') + '">' + page.render(r.params) + '</div>';
       if (page.bind) page.bind(root.firstElementChild, r.params);  // 每次都是新的元素，事件不會重複綁定
     } catch (e) {
       console.error(e);

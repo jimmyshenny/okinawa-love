@@ -379,11 +379,12 @@
     var hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     return (d.getMonth() + 1) + '/' + d.getDate() + '（' + '日一二三四五六'[d.getDay()] + '）' + hm + ' 同步';
   }
+  var manualSync = false;  // 只有按「立即同步」才顯示「同步中…」，背景自動同步不改畫面
   function syncLabel() {
     var st = Sync.state(), n = Sync.pendingCount();
     if (!Sync.signedIn()) return st.status === 'expired' ? ['peach', '登入已過期'] : ['sand', '還沒登入'];
     if (st.status === 'needjoin') return ['peach', '還沒加入家庭'];
-    if (st.status === 'syncing') return ['sand', '同步中…'];
+    if (st.status === 'syncing' && manualSync) return ['sand', '同步中…'];
     if (st.status === 'offline') return ['sand', '離線中' + (n ? '・' + n + ' 項待上傳' : '')];
     if (st.status === 'error') return ['peach', '同步失敗'];
     return ['green', n ? n + ' 項待上傳' : '已同步'];
@@ -392,9 +393,11 @@
     var l = syncLabel();
     return '<a class="card card-pad" href="#/tools/sync" style="display:flex;align-items:center;gap:12px;text-decoration:none;margin-bottom:12px">' +
       '<span class="ic" style="background:#E7EEF1;width:40px;height:40px;border-radius:12px;display:grid;place-items:center">' + ic('cloud', 20) + '</span>' +
-      '<span style="flex:1"><b>兩人同步</b><br><span class="small muted">' + (Sync.active() ? esc(syncWhen(Sync.state().lastSync)) : '登入後，兩支手機的資料會自動同步') + '</span></span>' +
-      '<span class="pill ' + l[0] + '">' + esc(l[1]) + '</span></a>';
+      '<span style="flex:1"><b>兩人同步</b><br><span class="small muted" data-syncwhen>' + (Sync.active() ? esc(syncWhen(Sync.state().lastSync)) : '登入後，兩支手機的資料會自動同步') + '</span></span>' +
+      '<span class="pill ' + l[0] + '" data-syncpill>' + esc(l[1]) + '</span></a>';
   }
+  function syncDetail() { var st = Sync.state(), n = Sync.pendingCount(); return syncWhen(st.lastSync) + (n && st.status !== 'offline' ? '・還有 ' + n + ' 項等著上傳' : ''); }
+  function syncMsg() { var st = Sync.state(); return st.message && (st.status === 'offline' || st.status === 'error') ? st.message : ''; }
   function syncView() {
     var st = Sync.state(), l = syncLabel();
     if (!Sync.signedIn()) {
@@ -416,10 +419,10 @@
     }
     var n = Sync.pendingCount();
     return '<article class="card card-pad" style="display:flex;flex-direction:column;gap:10px">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>同步狀態</b><span class="pill ' + l[0] + '">' + esc(l[1]) + '</span></div>' +
-        '<p class="small" style="margin:0">' + esc(syncWhen(st.lastSync)) + (n && st.status !== 'offline' ? '・還有 ' + n + ' 項等著上傳' : '') + '</p>' +
-        (st.message && st.status !== 'idle' ? '<p class="small" style="margin:0;color:var(--ink-2)">' + esc(st.message) + '</p>' : '') +
-        '<button class="btn btn-primary btn-block" data-syncnow' + (st.status === 'syncing' ? ' disabled' : '') + '>' + ic('refresh', 16) + '立即同步</button>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>同步狀態</b><span class="pill ' + l[0] + '" data-syncpill>' + esc(l[1]) + '</span></div>' +
+        '<p class="small" style="margin:0" data-syncwhen>' + esc(syncDetail()) + '</p>' +
+        '<p class="small" style="margin:0;color:var(--ink-2)" data-syncmsg' + (syncMsg() ? '' : ' hidden') + '>' + esc(syncMsg()) + '</p>' +
+        '<button class="btn btn-primary btn-block" data-syncnow' + (st.status === 'syncing' && manualSync ? ' disabled' : '') + '>' + ic('refresh', 16) + '立即同步</button>' +
         '<p class="tiny muted" style="margin:0">打開網站、從背景切回來、每 20 秒都會自動檢查一次。</p></article>' +
       '<article class="card card-pad" style="margin-top:12px;display:flex;flex-direction:column;gap:10px"><h3 style="font-size:16px">會同步的資料</h3>' +
         '<p class="small" style="margin:0;line-height:1.7">日記、照片、入境 QR Code、記帳與預算、行李清單、購物清單、備忘錄、緊急聯絡人、重要預約編號、餐廳收藏與修改、行程勾選與調整、旅行印章、租車檢查、出發前待辦。</p>' +
@@ -448,7 +451,11 @@
     });
   }
   function syncClick(b) {
-    if (b.hasAttribute('data-syncnow')) { Sync.syncNow().then(function () { var st = Sync.state(); U.toast(st.status === 'idle' ? '已同步' : (st.message || '同步失敗')); App.rerender(); }); App.rerender(); return true; }
+    if (b.hasAttribute('data-syncnow')) {
+      manualSync = true; updateSyncUi();
+      Sync.syncNow().then(function () { manualSync = false; updateSyncUi(); var st = Sync.state(); U.toast(st.status === 'idle' ? '已同步' : (st.message || '同步失敗')); });
+      return true;
+    }
     if (b.hasAttribute('data-syncout')) {
       var n = Sync.pendingCount();
       if (!confirm(n ? '還有 ' + n + ' 項修改沒上傳，登出後這些修改只會留在這支手機。確定要登出嗎？' : '確定要登出嗎？這支手機的資料會保留。')) return true;
@@ -466,16 +473,28 @@
     return false;
   }
   // 同步狀態改變時，如果正在看同步頁或工具箱首頁就更新
-  var lastSig = '';
+  // 同步狀態改變時：只更新狀態文字，不重畫整頁（避免閃爍）；只有登入／登出這類畫面結構改變才重畫
+  function updateSyncUi() {
+    var l = syncLabel(), st = Sync.state();
+    document.querySelectorAll('[data-syncpill]').forEach(function (el) { el.className = 'pill ' + l[0]; el.textContent = l[1]; });
+    document.querySelectorAll('[data-syncwhen]').forEach(function (el) {
+      el.textContent = location.hash === '#/tools/sync' ? syncDetail() : (Sync.active() ? syncWhen(st.lastSync) : '登入後，兩支手機的資料會自動同步');
+    });
+    document.querySelectorAll('[data-syncmsg]').forEach(function (el) { var m = syncMsg(); el.textContent = m; el.hidden = !m; });
+    document.querySelectorAll('[data-syncnow]').forEach(function (el) { el.disabled = st.status === 'syncing' && manualSync; });
+  }
+  var lastShape = '';
   Sync.on(function (st) {
-    var h = location.hash, sig = [st.status, st.message, st.lastSync && st.lastSync.slice(0, 16), Sync.pendingCount(), Sync.signedIn()].join('|');
-    if (sig === lastSig) return;
-    lastSig = sig;
+    var h = location.hash, shape = [Sync.signedIn(), Sync.active(), st.status === 'needjoin', st.status === 'expired'].join('|');
+    var changed = shape !== lastShape; lastShape = shape;
     if (h !== '#/tools/sync' && h !== '#/tools') return;
+    if (!changed) { updateSyncUi(); return; }
     var a = document.activeElement;
-    if ((a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || document.querySelector('#sheet:not([hidden])')) return;
+    if ((a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || document.querySelector('#sheet:not([hidden])')) { updateSyncUi(); return; }
     App.rerender();
   });
+  // 「幾分鐘前同步」每分鐘更新一次文字
+  setInterval(function () { if (/^#\/tools(\/sync)?$/.test(location.hash)) updateSyncUi(); }, 60000);
 
   /* ---------- 頁面 ---------- */
   var VIEWS = { guide: guide, budget: budget, weather: weatherHtml, packing: packing, shopping: shopping, notes: notes, emergency: emergency, bookings: bookings, backup: backup, sync: syncView };
