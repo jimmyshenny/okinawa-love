@@ -15,7 +15,7 @@
     ['backup', '資料備份', '匯出・匯入', 'backup', '#EFEBE0'],
     ['sync', '兩人同步', 'Jimmy・Shenny 共用資料', 'cloud', '#E7EEF1']
   ];
-  var BUDGET_CATS = ['餐飲', '購物', '交通', '門票', '住宿', '其他'];
+  var BUDGET_CATS = ['餐飲', '購物', '交通', '門票', '住宿', '機票', '其他'];
   var PACK_CATS = ['證件', '衣物', '電子用品', '盥洗用品', '藥品', '旅行用品', '其他', '搭機規定'];
   var OWNERS = [['jimmy', 'Jimmy'], ['shenny', 'Shenny'], ['shared', '共用']];
 
@@ -83,11 +83,12 @@
         BUDGET_CATS.filter(function (c) { return byCat[c]; }).map(function (c) {
           return '<div class="bar-row"><span>' + c + '</span><span class="track"><i style="width:' + (byCat[c] / maxCat * 100) + '%"></i></span><span class="amt">' + U.money(byCat[c], 'TWD') + '</span></div>'; }).join('') +
         '</div><h3 style="font-size:16px;margin:16px 0 10px">每日支出</h3><div class="bars">' +
-        T.days.filter(function (d) { return byDay[d.day]; }).map(function (d) {
-          return '<div class="bar-row"><span>Day ' + d.day + '</span><span class="track"><i style="width:' + (byDay[d.day] / maxDay * 100) + '%;background:var(--peach)"></i></span><span class="amt">' + U.money(byDay[d.day], 'TWD') + '</span></div>'; }).join('') +
+        [{ day: 0 }].concat(T.days).filter(function (d) { return byDay[d.day]; }).map(function (d) {
+          return '<div class="bar-row"><span>' + (d.day === 0 ? '出發前' : 'Day ' + d.day) + '</span><span class="track"><i style="width:' + (byDay[d.day] / maxDay * 100) + '%;background:var(--peach)"></i></span><span class="amt">' + U.money(byDay[d.day], 'TWD') + '</span></div>'; }).join('') +
         '</div></article>' : '') +
       (b.records.length ? Object.keys(groups).sort(function (a, c) { return a - c; }).map(function (day) {
-        return '<h3 style="font-size:15px;margin:14px 0 4px">Day ' + day + ' <span class="tiny muted">' + U.md(T.days[day - 1].date) + '</span></h3>' + groups[day].map(function (x) {
+        var dd = T.days[day - 1];
+        return '<h3 style="font-size:15px;margin:14px 0 4px">' + (Number(day) === 0 ? '出發前' : 'Day ' + day + (dd ? ' <span class="tiny muted">' + U.md(dd.date) + '</span>' : '')) + '</h3>' + groups[day].map(function (x) {
           var t = toTwd(x.amount, x.currency);
           return '<button class="rec" data-rec="' + esc(x.id) + '"><span class="pill sand">' + esc(x.category) + '</span><span class="grow">' + (has(x.note) ? esc(x.note) : '<span class="tbd">（無備註）</span>') + '</span>' +
             '<span class="amt">' + U.money(x.amount, x.currency || 'JPY') + (x.currency !== 'TWD' ? '<br><span class="tiny muted">' + (t === null ? '—' : U.money(t, 'TWD')) + '</span>' : '') + '</span></button>';
@@ -95,7 +96,8 @@
       }).join('') : '<div class="empty">還沒有記帳紀錄</div>');
   }
   function editRecord(rec) {
-    var isNew = !rec, today = T.days[App.selectedDay()].day;
+    // 出發前記的帳，日期預設「出發前」；旅行中預設首頁選的那一天
+    var isNew = !rec, today = App.tripStatus() === 'before' ? 0 : T.days[App.selectedDay()].day;
     rec = rec || { id: S.uid('b'), day: today, category: '餐飲', currency: 'JPY', amount: '', note: '' };
     U.form({
       title: isNew ? '記一筆' : '編輯花費',
@@ -103,7 +105,7 @@
         { name: 'amount', label: '金額', type: 'number', value: rec.amount, required: true },
         { name: 'currency', label: '幣別', type: 'select', value: rec.currency || 'JPY', options: [['JPY', '日幣 ¥'], ['TWD', '台幣 NT$']] },
         { name: 'category', label: '分類', type: 'select', value: rec.category, options: BUDGET_CATS.map(function (c) { return [c, c]; }) },
-        { name: 'day', label: '日期', type: 'select', value: rec.day, options: T.days.map(function (d) { return [d.day, 'Day ' + d.day + '（' + U.md(d.date) + '）']; }) },
+        { name: 'day', label: '日期', type: 'select', value: rec.day, options: [[0, '出發前']].concat(T.days.map(function (d) { return [d.day, 'Day ' + d.day + '（' + U.md(d.date) + '）']; })) },
         { name: 'note', label: '備註', value: rec.note, placeholder: '例如：國際通伴手禮' }
       ],
       onSave: function (o) {
