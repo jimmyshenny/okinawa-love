@@ -1,4 +1,4 @@
-/* Home：今日主題 → 日期列 → 旅遊資訊 → 下一站 → 今日行程 → 今日住宿 */
+/* Home：今日主題 → 日期列 → 快捷鈕（記一筆・日文・緊急） → 下一站 → 今日行程 → 今日住宿 */
 (function () {
   'use strict';
   var T = TRIP, U = UI, S = Store, ic = U.icon, esc = U.esc, v = U.v, has = U.has;
@@ -60,20 +60,13 @@
       (more > 0 ? '<br><span class="muted">還有 ' + more + ' 項…</span>' : '') + '</span></span>' + ic('right', 16) + '</a>';
   }
 
-  function travelInfo() {
-    var isOpen = S.get('home.infoOpen', false);
-    return '<section class="collapse">' +
-      '<button data-act="info" aria-expanded="' + isOpen + '" aria-controls="travel-info">' +
-        '<span style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500">' + ic('info', 18) + '旅遊資訊 <span class="deco" style="color:#8A9599;font-size:14px">Travel Info</span></span>' +
-        ic('chevron', 18) + '</button>' +
-      (isOpen ? '<div class="collapse-body" id="travel-info">' +
-        '<a class="quick-link" href="#/transport/flights">航班資訊 ' + ic('right', 16) + '</a>' +
-        '<a class="quick-link" href="#/transport/car">租車資訊 ' + ic('right', 16) + '</a>' +
-        '<a class="quick-link" href="#/transport/stays">住宿總覽 ' + ic('right', 16) + '</a>' +
-        '<a class="quick-link" href="#/tools/bookings">重要預約 ' + ic('right', 16) + '</a>' +
-        '<a class="quick-link warn" href="#/tools/emergency">緊急資訊 · 警察 110 / 救護車 119 ' + ic('right', 16) + '</a>' +
-      '</div>' : '') +
-    '</section>';
+  // 首頁三個快捷鈕：記一筆（直接跳出表單）、日文常用句、緊急資訊
+  function quickBar() {
+    return '<nav class="home-quick" aria-label="快捷功能">' +
+      '<button data-act="rec">' + ic('wallet', 20) + '<span>記一筆</span></button>' +
+      '<a href="#/tools/phrases">' + ic('chat', 20) + '<span>日文常用句</span></a>' +
+      '<a class="warn" href="#/tools/emergency">' + ic('sos', 20) + '<span>緊急資訊</span></a>' +
+    '</nav>';
   }
 
   // 車程標示：「步行…」開頭用走路小人，其他用車子
@@ -307,7 +300,7 @@
   App.register('home', {
     render: function () {
       var idx = App.selectedDay(), day = T.days[idx], prog = App.dayProgress(day);
-      return header(day) + dateStrip(idx) + todoBanner() + travelInfo() +
+      return header(day) + dateStrip(idx) + todoBanner() + quickBar() +
         '<div class="home-cols"><div class="main-col">' +
         nextStopCard(day) +
         planSection(day, prog) + '</div>' +
@@ -331,7 +324,7 @@
         else if (b.hasAttribute('data-reset')) {
           if (confirm('確定要還原這天原本的行程嗎？自己新增的卡片會被刪除。')) { App.resetDay(T.days[App.selectedDay()]); U.toast('已還原'); App.rerender(); }
         }
-        else if (b.dataset.act === 'info') { S.set('home.infoOpen', !S.get('home.infoOpen', false)); App.rerender(); }
+        else if (b.dataset.act === 'rec') { App.quickRecord(); }
         else if (b.dataset.open) { open[b.dataset.open] = !open[b.dataset.open]; App.rerender(); }
         else if (b.dataset.done) {
           var on = App.toggleDone(b.dataset.done); App.rerender();

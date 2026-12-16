@@ -10,6 +10,7 @@
     ['shopping', '購物清單', '想買的東西', 'list', '#EEE8F0'],
     ['notes', '旅行備忘錄', '臨時資訊與提醒', 'note', '#EFEBE0'],
     ['guide', '出發準備', 'eSIM・入境・退稅・行李', 'plane', '#E4ECE7'],
+    ['phrases', '日文常用句', '日文・拼音・聽發音', 'chat', '#EEE8F0'],
     ['emergency', '緊急資訊', '110・119・保險', 'sos', '#F6E9E0'],
     ['bookings', '重要預約', '訂位・訂房一覽', 'lock', '#E7EEF1'],
     ['backup', '資料備份', '匯出・匯入', 'backup', '#EFEBE0'],
@@ -370,6 +371,52 @@
     });
   }
 
+  /* ---------- 日文常用句 ---------- */
+  var jaVoice = null;
+  function pickVoice() {
+    if (!('speechSynthesis' in window)) return null;
+    var vs = speechSynthesis.getVoices().filter(function (x) { return /^ja/i.test(x.lang); });
+    // 優先用比較自然的語音（iPhone 的 Kyoko / O-ren、Google 日本語）
+    jaVoice = vs.filter(function (x) { return /Kyoko|O-ren|Google/i.test(x.name); })[0] || vs[0] || null;
+    return jaVoice;
+  }
+  if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function speak(text, btn) {
+    if (!('speechSynthesis' in window)) { U.toast('這個瀏覽器不支援語音播放'); return; }
+    speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text.replace(/[〇]/g, ''));
+    u.lang = 'ja-JP'; u.rate = S.get('phrase.slow', false) ? 0.6 : 0.9;
+    var v0 = jaVoice || pickVoice(); if (v0) u.voice = v0;
+    document.querySelectorAll('.phrase-play.playing').forEach(function (x) { x.classList.remove('playing'); });
+    if (btn) { btn.classList.add('playing'); u.onend = u.onerror = function () { btn.classList.remove('playing'); }; }
+    speechSynthesis.speak(u);
+    // iOS 第一次可能還沒載入語音清單；沒有日文語音時提醒
+    setTimeout(function () { if (!jaVoice && !pickVoice() && speechSynthesis.getVoices().length) U.toast('手機沒有日文語音，可到「設定 › 輔助使用 › 朗讀內容」下載'); }, 600);
+  }
+  function phrases() {
+    var groups = T.phrases || [], cat = S.get('phrase.cat', groups[0] ? groups[0].cat : ''), slow = S.get('phrase.slow', false);
+    var g = groups.filter(function (x) { return x.cat === cat; })[0] || groups[0];
+    if (!g) return '<p class="small muted">還沒有常用句</p>';
+    return '<div class="chips" role="group" aria-label="分類" style="margin-bottom:10px">' + groups.map(function (x) {
+        return '<button class="chip" data-pcat="' + esc(x.cat) + '" aria-pressed="' + (x.cat === g.cat) + '">' + esc(x.cat) + '<span class="count">' + x.items.length + '</span></button>'; }).join('') + '</div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><span class="tiny muted">點 ' + ic('speaker', 12) + ' 聽發音，點句子放大給店員看</span>' +
+        '<button class="btn btn-sm" data-pslow aria-pressed="' + slow + '">' + (slow ? '慢速 ✓' : '慢速') + '</button></div>' +
+      '<div class="phrase-list">' + g.items.map(function (p, i) {
+        return '<div class="phrase card">' +
+          '<button class="phrase-text" data-pbig="' + i + '" aria-label="放大顯示：' + esc(p[0]) + '"><span class="tiny muted">' + esc(p[0]) + '</span>' +
+            '<span class="ja" lang="ja">' + esc(p[1]) + '</span><span class="ro">' + esc(p[2]) + '</span></button>' +
+          '<button class="phrase-play" data-psay="' + i + '" aria-label="播放：' + esc(p[1]) + '">' + ic('speaker', 22) + '</button></div>';
+      }).join('') + '</div>' +
+      '<p class="tiny muted" style="margin-top:12px">語音是手機內建的日文發音，離線也能用；聽不到聲音請先關掉靜音模式。</p>';
+  }
+  function phraseItem(i) { var groups = T.phrases || [], cat = S.get('phrase.cat', ''); var g = groups.filter(function (x) { return x.cat === cat; })[0] || groups[0]; return g && g.items[i]; }
+  function showBig(p) {
+    var root = U.openSheet(p[0], '<div class="phrase-big"><p class="ja" lang="ja">' + esc(p[1]) + '</p><p class="ro">' + esc(p[2]) + '</p>' +
+      '<button class="btn btn-primary btn-block" data-bigsay>' + ic('speaker', 18) + '播放發音</button></div>');
+    root.querySelector('[data-bigsay]').addEventListener('click', function () { speak(p[1]); });
+  }
+  App.quickRecord = function () { editRecord(null); };
+
   /* ---------- 重要預約 ---------- */
   function bookings() {
     function row(label, key) {
@@ -547,7 +594,7 @@
   setInterval(function () { if (/^#\/tools(\/sync)?$/.test(location.hash)) updateSyncUi(); }, 60000);
 
   /* ---------- 頁面 ---------- */
-  var VIEWS = { guide: guide, budget: budget, weather: weatherHtml, packing: packing, shopping: shopping, notes: notes, emergency: emergency, bookings: bookings, backup: backup, sync: syncView };
+  var VIEWS = { guide: guide, budget: budget, weather: weatherHtml, packing: packing, shopping: shopping, notes: notes, emergency: emergency, phrases: phrases, bookings: bookings, backup: backup, sync: syncView };
 
   App.register('tools', {
     render: function (p) {
@@ -588,6 +635,10 @@
         var b = e.target.closest('button'); if (!b) return;
         var d = b.dataset;
         if (syncClick(b)) return;
+        if (d.pcat) { S.set('phrase.cat', d.pcat); App.rerender(); return; }
+        if (b.hasAttribute('data-pslow')) { S.set('phrase.slow', !S.get('phrase.slow', false)); App.rerender(); return; }
+        if (d.psay !== undefined) { var ps = phraseItem(+d.psay); if (ps) speak(ps[1], b); return; }
+        if (d.pbig !== undefined) { var pb = phraseItem(+d.pbig); if (pb) showBig(pb); return; }
         if (d.dir) { S.update('fx.ui', {}, function (s) { s.dir = d.dir; s.amount = d.dir === 'j2t' ? '1000' : '100'; }); App.rerender(); }
         else if (d.q) { S.update('fx.ui', { dir: 'j2t' }, function (s) { s.amount = d.q; }); root.querySelector('#fx-amt').value = d.q; fxCalc(root); }
         else if (b.hasAttribute('data-fetchrate')) {

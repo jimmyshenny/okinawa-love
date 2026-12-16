@@ -482,6 +482,64 @@ window.TRIP = (function () {
       detail: '2/28 11:40 起開放（起飛前 48 小時），兩人都要辦，登機證存在手機。', link: 'https://www.starlux-airlines.com/zh-TW/check-in-fly/check-in-now/online-check-in', linkLabel: '星宇線上報到' }
   ];
 
+  // 日文常用句：[中文, 日文, 羅馬拼音]。想新增就照格式加一行；語音用手機內建的日文發音
+  var phrases = [
+    { cat: '基本', items: [
+      ['你好', 'こんにちは', 'konnichiwa'],
+      ['謝謝', 'ありがとうございます', 'arigatō gozaimasu'],
+      ['不好意思／請問', 'すみません', 'sumimasen'],
+      ['對不起', 'ごめんなさい', 'gomen nasai'],
+      ['沒關係／不用了', '大丈夫です', 'daijōbu desu'],
+      ['我聽不懂日文', '日本語がわかりません', 'nihongo ga wakarimasen'],
+      ['可以說英文嗎？', '英語は話せますか？', 'eigo wa hanasemasu ka?'],
+      ['可以幫我們拍照嗎？', '写真を撮ってもらえますか？', 'shashin o totte moraemasu ka?'],
+      ['我們是來度蜜月的', '新婚旅行で来ました', 'shinkon ryokō de kimashita']
+    ] },
+    { cat: '餐廳', items: [
+      ['兩位', '二人です', 'futari desu'],
+      ['我有預約', '予約しています', 'yoyaku shite imasu'],
+      ['有中文菜單嗎？', '中国語のメニューはありますか？', 'chūgokugo no menyū wa arimasu ka?'],
+      ['推薦哪一道？', 'おすすめは何ですか？', 'osusume wa nan desu ka?'],
+      ['請給我這個', 'これをください', 'kore o kudasai'],
+      ['請給我水', 'お水をください', 'omizu o kudasai'],
+      ['請幫我結帳', 'お会計をお願いします', 'okaikei o onegai shimasu'],
+      ['可以刷卡嗎？', 'カードで払えますか？', 'kādo de haraemasu ka?'],
+      ['很好吃，謝謝招待', 'ごちそうさまでした', 'gochisōsama deshita']
+    ] },
+    { cat: '購物', items: [
+      ['這個多少錢？', 'これはいくらですか？', 'kore wa ikura desu ka?'],
+      ['可以免稅嗎？', '免税できますか？', 'menzei dekimasu ka?'],
+      ['可以試穿嗎？', '試着してもいいですか？', 'shichaku shite mo ii desu ka?'],
+      ['有別的顏色嗎？', '他の色はありますか？', 'hoka no iro wa arimasu ka?'],
+      ['請給我袋子', '袋をください', 'fukuro o kudasai'],
+      ['不用袋子', '袋はいりません', 'fukuro wa irimasen']
+    ] },
+    { cat: '交通', items: [
+      ['廁所在哪裡？', 'トイレはどこですか？', 'toire wa doko desu ka?'],
+      ['停車場在哪裡？', '駐車場はどこですか？', 'chūshajō wa doko desu ka?'],
+      ['可以停在這裡嗎？', 'ここに停めてもいいですか？', 'koko ni tomete mo ii desu ka?'],
+      ['加滿一般汽油', 'レギュラー満タンでお願いします', 'regyurā mantan de onegai shimasu'],
+      ['走路大概幾分鐘？', '歩いて何分くらいですか？', 'aruite nanpun kurai desu ka?'],
+      ['（計程車）請到這個地址', 'この住所までお願いします', 'kono jūsho made onegai shimasu']
+    ] },
+    { cat: '住宿', items: [
+      ['我要辦理入住', 'チェックインをお願いします', 'chekkuin o onegai shimasu'],
+      ['我要退房', 'チェックアウトをお願いします', 'chekkuauto o onegai shimasu'],
+      ['可以寄放行李嗎？', '荷物を預かってもらえますか？', 'nimotsu o azukatte moraemasu ka?'],
+      ['Wi-Fi 密碼是什麼？', 'Wi-Fiのパスワードは何ですか？', 'waifai no pasuwādo wa nan desu ka?'],
+      ['早餐幾點開始？', '朝食は何時からですか？', 'chōshoku wa nanji kara desu ka?']
+    ] },
+    { cat: '緊急', items: [
+      ['救命！', '助けて！', 'tasukete!'],
+      ['請叫救護車', '救急車を呼んでください', 'kyūkyūsha o yonde kudasai'],
+      ['請叫警察', '警察を呼んでください', 'keisatsu o yonde kudasai'],
+      ['我身體不舒服', '気分が悪いです', 'kibun ga warui desu'],
+      ['附近有醫院嗎？', '近くに病院はありますか？', 'chikaku ni byōin wa arimasu ka?'],
+      ['我東西掉了', '落とし物をしました', 'otoshimono o shimashita'],
+      ['發生車禍了', '事故にあいました', 'jiko ni aimashita']
+    ] }
+  ];
+
   var stamps = ['飛機', '海洋', '海灘', '夕陽', '鯨魚', '古宇利大橋', '海龜', '沖繩花朵', '蜜月'];
 
   return {
@@ -500,6 +558,7 @@ window.TRIP = (function () {
     drivingTips: drivingTips,
     travelGuide: travelGuide,
     todos: todos,
+    phrases: phrases,
     stayTaxNote: '沖繩 2027/2/1 起收住宿稅，入住時在飯店櫃台另外付，就算房費已經刷卡付清也一樣。稅額是「每人每晚」房價（不含餐費、消費稅）的 2%，每人每晚最多 ¥2,000；例如一晚房價 ¥20,000、兩個人住，每人算 ¥10,000，兩人共付約 ¥400。金額以飯店現場收取為準，記得留一點日圓現金或帶信用卡。',
     stamps: stamps
   };
