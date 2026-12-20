@@ -58,7 +58,9 @@
   function card(r, i) {
     var st = stLabel(r);
     return '<article class="food-card">' +
-      '<div class="food-photo" style="background:' + TINTS[i % TINTS.length] + '">' + (has(r.photo) ? '<img src="' + esc(r.photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode(this.dataset.alt))" data-alt="' + esc(r.type || 'Okinawa') + '">' : esc(r.type || 'Okinawa')) + '</div>' +
+      '<div class="food-photo" style="background:' + TINTS[i % TINTS.length] + '">' +
+        (has(r.photoId) ? '<img data-lphoto="' + esc(r.photoId) + '" alt="" data-alt="' + esc(r.type || 'Okinawa') + '">'
+          : has(r.photo) ? '<img src="' + esc(r.photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode(this.dataset.alt))" data-alt="' + esc(r.type || 'Okinawa') + '">' : esc(r.type || 'Okinawa')) + '</div>' +
       '<div class="food-body">' +
         '<span class="food-name">' + esc(r.name) + '</span>' +
         (has(r.nameJa) ? '<span class="tiny muted">' + esc(r.nameJa) + '</span>' : '') +
@@ -71,6 +73,14 @@
       '</div>' +
       '<button class="food-open" data-detail="' + esc(r.id) + '" aria-label="查看 ' + esc(r.name) + ' 詳細資訊"></button>' +
     '</article>';
+  }
+
+  // 自己上傳的照片存在手機（登入同步後也在雲端），要非同步取出網址
+  function hydrate(el) {
+    el.querySelectorAll('img[data-lphoto]').forEach(function (img) {
+      var gone = function () { if (img.dataset.alt) img.replaceWith(document.createTextNode(img.dataset.alt)); else if (img.closest('figure')) img.closest('figure').remove(); };
+      S.getPhotoUrl(img.getAttribute('data-lphoto')).then(function (u) { if (u) img.src = u; else gone(); }).catch(gone);
+    });
   }
 
   function inKind() { var k = curKind(); return App.restaurants().filter(function (r) { return kindOf(r) === k; }); }
@@ -100,7 +110,7 @@
     },
     bind: function (root, p) {
       var q = root.querySelector('#food-q');
-      q.addEventListener('input', function () { query = q.value.trim(); root.querySelector('#food-list').innerHTML = listHtml(); });
+      q.addEventListener('input', function () { query = q.value.trim(); root.querySelector('#food-list').innerHTML = listHtml(); hydrate(root.querySelector('#food-list')); });
       root.addEventListener('click', function (e) {
         var b = e.target.closest('button'); if (!b) return;
         if (b.dataset.kind) { S.set('food.kind', b.dataset.kind); S.set('food.filter', 'all'); query = ''; App.rerender(); }
@@ -109,6 +119,7 @@
         else if (b.dataset.fav) { var on = App.toggleFav(b.dataset.fav); U.toast(on ? '已收藏' : '已取消收藏'); App.rerender(); }
         else if (b.dataset.detail) detail(b.dataset.detail);
       });
+      hydrate(root);
       if (p[0] === 'r' && p[1]) setTimeout(function () { detail(p[1], true); }, 0);
     }
   });
@@ -121,7 +132,8 @@
       ['營業時間', v(r.hours)], ['地址', v(r.address)], ['電話', has(r.phone) ? '<a href="tel:' + esc(r.phone) + '">' + esc(r.phone) + '</a>' : v('')],
       ['菜單', v(r.menu)], ['預約資訊', has(r.reservationInfo) ? U.lines(r.reservationInfo) : v('')], ['停車', has(r.parking) ? U.lines(r.parking) : v('')], ['注意事項', has(r.notes) ? U.lines(r.notes) : v('', '—')]]
       .filter(function (x) { return k === 'eat' || ['日文名稱', '菜單', '預約資訊', '價格', '門票'].indexOf(x[0]) < 0 || has(r[{ '日文名稱': 'nameJa', '菜單': 'menu', '預約資訊': 'reservationInfo', '價格': 'price', '門票': 'price' }[x[0]]]); });
-    var html = (has(r.photo) ? '<figure style="margin:0 0 12px"><img src="' + esc(r.photo) + '" alt="" referrerpolicy="no-referrer" style="width:100%;max-height:220px;object-fit:cover;border-radius:12px;display:block" onerror="this.parentNode.remove()">' +
+    var html = (has(r.photoId) ? '<figure style="margin:0 0 12px"><img data-lphoto="' + esc(r.photoId) + '" alt="" style="width:100%;max-height:220px;object-fit:cover;border-radius:12px;display:block;background:var(--mist-soft)"></figure>'
+      : has(r.photo) ? '<figure style="margin:0 0 12px"><img src="' + esc(r.photo) + '" alt="" referrerpolicy="no-referrer" style="width:100%;max-height:220px;object-fit:cover;border-radius:12px;display:block" onerror="this.parentNode.remove()">' +
         (has(r.photoCredit) ? '<figcaption class="tiny muted" style="margin-top:4px">照片：' + esc(r.photoCredit) + '</figcaption>' : '') + '</figure>' : '') +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"><span class="pill ' + st[1] + '">' + st[0] + '</span>' +
         (r.day ? '<span class="pill blue">安排在 Day ' + esc(r.day) + '</span>' : '<span class="pill sand">尚未安排日期</span>') +
@@ -140,6 +152,7 @@
       '<div class="btn-row" style="margin-top:8px"><button class="btn" id="edit-r">' + ic('edit', 16) + '編輯</button>' +
         (r.day ? '<a class="btn" href="#/home" id="goto-day">' + ic('home', 16) + '看 Day ' + esc(r.day) + ' 行程</a>' : '') + '</div>';
     var root = U.openSheet(r.name, html, { onClose: function () { if (fromLink) history.replaceState(null, '', '#/food'); } });
+    hydrate(root);
     root.querySelector('#quick-status').addEventListener('change', function (e) {
       r.status = e.target.value; App.saveRestaurant(r); U.toast('狀態已更新為「' + stLabel(r)[0] + '」'); App.rerender();
     });
@@ -152,7 +165,8 @@
     var isNew = !r;
     r = r || { id: S.uid('r'), kind: curKind(), status: 'wishlist', group: 'meal', needReservation: false, day: null };
     var K = KINDS[kindOf(r)];
-    U.form({
+    var pid = 'list:' + r.id, pending = null, removed = false, busy = false;
+    var root = U.form({
       title: (isNew ? '新增' : '編輯') + K.noun,
       fields: [
         { name: 'kind', label: '放在哪一類', type: 'select', value: kindOf(r), options: Object.keys(KINDS).map(function (x) { return [x, KINDS[x].label]; }) },
@@ -180,13 +194,51 @@
         { name: 'notes', label: '注意事項', type: 'textarea', value: r.notes }
       ],
       onSave: function (o) {
+        if (busy) { U.toast('照片還在處理，請稍等一下'); return false; }
         o.day = o.day === '' ? null : Number(o.day);
         // 換了搜尋字或地址，就不再用原本綁定的 Google 地點
         if ((o.mapQuery || '') !== (r.mapQuery || '') || (o.address || '') !== (r.address || '')) { o.placeId = ''; o.parkingPlaceId = ''; }
-        App.saveRestaurant(Object.assign({}, r, o)); if (isNew && o.kind) S.set('food.kind', o.kind); U.toast(isNew ? '已新增' : '已儲存'); App.rerender();
+        var rec = Object.assign({}, r, o);
+        if (pending) {
+          rec.photoId = pid;
+          S.putPhoto(pid, pending).then(function () { App.rerender(); }).catch(function () { U.toast('照片存檔失敗，請再試一次'); });
+        } else if (removed) {
+          if (has(r.photoId)) S.deletePhoto(r.photoId).catch(function () {});
+          rec.photoId = ''; rec.photo = ''; rec.photoCredit = '';
+        }
+        App.saveRestaurant(rec); if (isNew && o.kind) S.set('food.kind', o.kind); U.toast(isNew ? '已新增' : '已儲存'); App.rerender();
       },
-      onDelete: isNew ? null : function () { App.deleteRestaurant(r.id); U.toast('已刪除'); App.rerender(); },
+      onDelete: isNew ? null : function () { if (has(r.photoId)) S.deletePhoto(r.photoId).catch(function () {}); App.deleteRestaurant(r.id); U.toast('已刪除'); App.rerender(); },
       deleteConfirm: '確定要刪除「' + (r.name || '') + '」嗎？'
+    });
+
+    // 照片：放在表單最上面，可從相簿選或直接拍照，按「儲存」才會真的存進去
+    var formEl = root.querySelector('form'), box = document.createElement('div');
+    box.className = 'field list-photo-field';
+    formEl.insertBefore(box, formEl.firstChild);
+    function draw(src) {
+      box.innerHTML = '<span>照片</span>' +
+        (src ? '<img src="' + esc(src) + '" alt="" referrerpolicy="no-referrer" class="list-photo-preview">'
+          : '<div class="list-photo-empty">' + ic('camera', 26) + '<span class="tiny muted">還沒有照片</span></div>') +
+        '<div class="btn-row"><label class="btn" style="cursor:pointer">' + ic('camera', 16) + (src ? '更換照片' : '上傳照片') +
+          '<input type="file" accept="image/*" class="sr-only" data-lfile></label>' +
+          (src ? '<button type="button" class="btn btn-danger" data-lrm>' + ic('trash', 16) + '移除照片</button>' : '') + '</div>' +
+        '<small>可以從相簿選或直接拍照，會自動壓縮；登入同步後兩人都看得到</small>';
+    }
+    if (has(r.photoId)) { draw(''); S.getPhotoUrl(r.photoId).then(function (u) { if (u && !pending && !removed) draw(u); }).catch(function () {}); }
+    else draw(has(r.photo) ? r.photo : '');
+    box.addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0]; if (!f) return;
+      busy = true; U.toast('照片處理中…');
+      S.compressImage(f).then(function (blob) { pending = blob; removed = false; draw(URL.createObjectURL(blob)); })
+        .catch(function (err) { U.toast(err && err.message ? err.message : '無法讀取這張照片'); })
+        .then(function () { busy = false; });
+    });
+    box.addEventListener('click', function (e) {
+      if (!e.target.closest('[data-lrm]')) return;
+      e.preventDefault();
+      if (!confirm('確定要移除這張照片嗎？（按「儲存」後生效）')) return;
+      pending = null; removed = true; draw('');
     });
   }
 })();

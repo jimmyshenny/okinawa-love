@@ -113,6 +113,9 @@ window.Store = (function () {
     var out = { app: 'okinawa-love', version: 1, exportedAt: new Date().toISOString(), data: data, photos: {} };
     if (!includePhotos) return Promise.resolve(out);
     var photos = get('photos', []).concat([{ id: 'vjw:shenny' }, { id: 'vjw:jimmy' }]);  // 入境 QR Code 截圖也一起備份
+    var foodEdits = get('food.edits', {});
+    get('food.custom', []).concat(Object.keys(foodEdits).map(function (k) { return foodEdits[k]; }))  // 口袋清單自己上傳的照片
+      .forEach(function (x) { if (x && x.photoId) photos.push({ id: x.photoId }); });
     return Promise.all(photos.map(function (p) {
       return getPhotoBlob(p.id).then(function (b) { return b || (window.Sync ? Sync.fetchPhoto(p.id) : null); })  // 還沒下載到手機的照片，先從雲端拿
         .then(function (b) { if (b) return blobToDataUrl(b).then(function (d) { out.photos[p.id] = d; }); });
