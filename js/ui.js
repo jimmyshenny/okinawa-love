@@ -124,21 +124,31 @@ window.UI = (function () {
         '<div class="sheet-head"><h2 id="sheet-title">' + esc(title) + '</h2>' +
         '<button class="icon-btn" data-close aria-label="關閉">' + icon('x', 20) + '</button></div>' +
         '<div class="sheet-body">' + bodyHtml + '</div></div>';
+    var wasOpen = !root.hidden;
     root.hidden = false; document.body.classList.add('no-scroll');
+    // 手機「返回」（Android 返回鍵、iPhone 邊緣滑動）先關掉視窗，而不是離開這一頁
+    if (!wasOpen && !(history.state && history.state.sheet)) { try { history.pushState({ sheet: 1 }, ''); } catch (e) {} }
     root.querySelectorAll('[data-close]').forEach(function (b) { b.addEventListener('click', closeSheet); });
     // 聚焦在關閉鈕，避免手機一打開就跳出鍵盤
     var target = root.querySelector('.icon-btn');
     setTimeout(function () { if (target) target.focus({ preventScroll: true }); }, 30);
     return root;
   }
-  function closeSheet() {
+  var skipPop = false;
+  function closeSheet(fromBack) {
     var root = document.getElementById('sheet');
     if (root.hidden) return;
+    // 用按鈕關掉時，把剛剛加的那一筆「返回紀錄」拿掉，之後按返回才不會要按兩次
+    if (fromBack !== true && history.state && history.state.sheet) { skipPop = true; history.back(); }
     root.hidden = true; root.innerHTML = ''; document.body.classList.remove('no-scroll');
     if (lastFocus && lastFocus.focus) lastFocus.focus();
     var cb = onCloseCb; onCloseCb = null; if (cb) cb();
   }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
+  window.addEventListener('popstate', function () {
+    if (skipPop) { skipPop = false; return; }
+    closeSheet(true);
+  });
 
   /* 表單視窗
      fields: [{name,label,type:text|number|textarea|select|date|time|url|tel|checkbox, value, options:[[value,label]], placeholder, required}] */

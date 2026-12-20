@@ -593,6 +593,26 @@
   // 「幾分鐘前同步」每分鐘更新一次文字
   setInterval(function () { if (/^#\/tools(\/sync)?$/.test(location.hash)) updateSyncUi(); }, 60000);
 
+  /* ---------- 離線準備狀態：出發前確認兩支手機都「好了」 ---------- */
+  function bindOffline(root) {
+    var box = root.querySelector('[data-offline]');
+    if (!box || !('serviceWorker' in navigator) || location.protocol !== 'https:') return;
+    function show(ok, html) {
+      box.hidden = false; box.className = 'offline-ready ' + (ok ? 'ok' : 'wait');
+      box.innerHTML = ic(ok ? 'check' : 'info', 18) + '<span>' + html + '</span>';
+    }
+    var sw = navigator.serviceWorker.controller;
+    if (!sw) { show(false, '<b>離線功能準備中</b><br>請在有網路時關掉網站、再打開一次。'); return; }
+    navigator.serviceWorker.addEventListener('message', function onMsg(e) {
+      if (!e.data || e.data.type !== 'offline-status') return;
+      navigator.serviceWorker.removeEventListener('message', onMsg);
+      var d = e.data, allImg = d.imgHave >= d.imgTotal;
+      if (!d.coreOk) show(false, '<b>離線功能還沒準備好</b><br>請連上 Wi-Fi，關掉網站再打開一次。');
+      else show(true, '<b>沒網路也能用</b><br>行程、清單都存好了' + (allImg ? '，照片 ' + d.imgTotal + ' 張也都在。' : '；照片 ' + d.imgHave + '/' + d.imgTotal + ' 張，連 Wi-Fi 再打開一次會補齊。'));
+    });
+    sw.postMessage('offline-status');
+  }
+
   /* ---------- 頁面 ---------- */
   var VIEWS = { guide: guide, budget: budget, weather: weatherHtml, packing: packing, shopping: shopping, notes: notes, emergency: emergency, phrases: phrases, bookings: bookings, backup: backup, sync: syncView };
 
@@ -611,9 +631,11 @@
             ? '<span data-syncwhen>' + esc(Sync.active() ? syncWhen(Sync.state().lastSync) : '登入後自動同步') + '</span><span class="pill ' + syncLabel()[0] + '" data-syncpill>' + esc(syncLabel()[1]) + '</span>'
             : '<span>' + esc(x[2]) + '</span>';
           return '<a class="tool-card" href="#/tools/' + x[0] + '" style="text-decoration:none"><span class="ic" style="background:' + x[4] + '">' + ic(x[3], 20) + '</span><b>' + esc(x[1]) + '</b>' + sub + '</a>';
-        }).join('') + '</div></div>';
+        }).join('') + '</div></div>' +
+        '<div class="section"><div class="offline-ready" data-offline hidden></div></div>';
     },
     bind: function (root) {
+      bindOffline(root);
       bindFx(root);
       bindSync(root);
       bindQuickRec(root);

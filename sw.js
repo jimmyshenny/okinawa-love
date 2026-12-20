@@ -1,6 +1,6 @@
 /* 離線支援：打開過一次網站後，沒網路也能看行程。
    修改網站檔案後，把 VERSION 數字加 1，手機才會拿到新版。 */
-var VERSION = 'okinawa-love-v108';
+var VERSION = 'okinawa-love-v109';
 var SHELL = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest',
   'js/data.js', 'js/store.js', 'js/sync.js', 'js/ui.js', 'js/app.js',
@@ -12,7 +12,26 @@ var SHELL = [
 ];
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(SHELL.map(function (u) { return new Request(u, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); }));
+  // 網站本體（程式、樣式）一定要存好；照片各自存，訊號差時少一張也不會讓整個離線功能失敗（沒存到的，看過一次就會補存）
+  var core = SHELL.filter(function (u) { return !/^images\//.test(u); }), imgs = SHELL.filter(function (u) { return /^images\//.test(u); });
+  var req = function (u) { return new Request(u, { cache: 'reload' }); };
+  e.waitUntil(caches.open(VERSION).then(function (c) {
+    return c.addAll(core.map(req)).then(function () {
+      return Promise.all(imgs.map(function (u) { return c.add(req(u)).catch(function () {}); }));
+    });
+  }).then(function () { return self.skipWaiting(); }));
+});
+
+self.addEventListener('message', function (e) {
+  if (e.data === 'offline-status' && e.source) {
+    caches.open(VERSION).then(function (c) { return c.keys(); }).then(function (keys) {
+      var have = {}; keys.forEach(function (k) { have[k.url.split('?')[0].replace(self.registration.scope, '')] = 1; });
+      var core = SHELL.filter(function (u) { return u !== './' && !/^images\//.test(u); }), imgs = SHELL.filter(function (u) { return /^images\//.test(u); });
+      e.source.postMessage({ type: 'offline-status', version: VERSION,
+        coreOk: core.every(function (u) { return have[u]; }),
+        imgHave: imgs.filter(function (u) { return have[u]; }).length, imgTotal: imgs.length });
+    });
+  }
 });
 
 self.addEventListener('activate', function (e) {

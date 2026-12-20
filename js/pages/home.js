@@ -99,7 +99,11 @@
     return '<section class="next-stop" aria-live="polite">' +
       '<div class="grow"><span class="label">' + esc(ns.label) + ' <span class="deco" style="font-size:13px;color:inherit">Next Stop</span></span>' +
       '<span class="name">' + esc(it.name) + '</span><span class="sub">' + sub.join(' · ') + '</span></div>' +
+      '<div class="next-actions">' +
       (url ? '<a class="btn btn-dark" href="' + esc(url) + '" target="_blank" rel="noopener">' + ic('nav', 16) + '導航</a>' : '') +
+      // 今天才有「到了」：抵達後一鍵完成，不用往下找卡片
+      (App.isToday(day) ? '<button class="btn btn-arrive" data-done="' + esc(it.id) + '">' + ic('check', 16) + '到了</button>' : '') +
+      '</div>' +
     '</section>';
   }
 
