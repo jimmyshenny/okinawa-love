@@ -63,7 +63,7 @@ window.TRIP = (function () {
         item('d1-4', '抵達沖繩', 'transport', '那霸機場國際線入境', { time: '14:15', vjwQr: true, mapQuery: '那覇空港', placeId: 'ChIJjSyLjsRp5TQRkP5WN6rOTFA', addressEn: '150 Kagamizu, Naha, Okinawa 901-0142', notes: '租車公司多在機場外，入境後到租車櫃台／接駁巴士站搭車去取車；入境大廳就有 Pork Tamago 飯糰' }),
         item('d1-5', '租車', 'transport', '取車並確認保險、ETC、油種', { mapQuery: '' , notes: '取車檢查清單在「交通 › 租車」', driveTime: '約 25 分' }),
         item('d1-6', '旅館 Check in', 'stay', '入住 HOTEL AZAT 那霸', { stayId: 'stay-naha-1', driveTime: '約 10 分（也可搭單軌）' }),
-        item('d1-7', '國際通 逛街', 'shopping', '第一晚散步、逛唐吉訶德、買伴手禮', { mapQuery: '国際通り 那覇', placeId: 'ChIJMS9BUXdp5TQRAl6RXvY5aY0', hours: '店家多 10:00–22:00 左右，唐吉訶德營業到深夜', duration: '2–3 小時', parking: '沿路多為收費停車場；也可搭單軌電車到「牧志」或「縣廳前」站', notes: '約 1.6 km 長的購物大街，旁邊巷子通往第一牧志公設市場與 Pork Tamago 飯糰本店', driveTime: '步行約 3 分', nearby: [{ name: '唐吉訶德 那霸壺川店', q: 'ドン・キホーテ 那覇壺川店', placeId: 'ChIJ34qmQV5p5TQR8a3NXd0fmR0', note: '營業到凌晨 3:00，比國際通店大、人比較少；從國際通開車約 10 分' }] }),
+        item('d1-7', '國際通 逛街', 'shopping', '第一晚散步、逛唐吉訶德、買伴手禮', { mapQuery: '国際通り 那覇', placeId: 'ChIJMS9BUXdp5TQRAl6RXvY5aY0', hours: '店家多 10:00–22:00 左右，唐吉訶德營業到深夜', duration: '2–3 小時', parking: '沿路多為收費停車場；也可搭單軌電車到「牧志」或「縣廳前」站', notes: '約 1.6 km 長的購物大街，旁邊巷子通往第一牧志公設市場與 Pork Tamago 飯糰本店', driveTime: '步行約 3 分', nearby: [{ name: '唐吉訶德 那霸壺川店', q: 'ドン・キホーテ 那覇壺川店', placeId: 'ChIJ34qmQV5p5TQR8a3NXd0fmR0', note: '營業到凌晨 3:00，比國際通店大、人比較少；從國際通開車約 10 分' }, { name: 'Blue Seal 國際通店', q: 'ブルーシール 国際通り店', placeId: '', note: '🍦 就在國際通上（牧志），逛街順便吃' }] }),
         item('d1-8', '晚餐：Buchi 燒肉', 'food', '燒肉晚餐（2/1 開放訂位，18:40 場，保留 10 分鐘）', { restaurantId: 'r-buchi', time: '18:40' })
       ]
     },
@@ -87,8 +87,8 @@ window.TRIP = (function () {
       accommodationId: 'stay-onna',
       itinerary: [
         item('d3-1', '旅館 Check out', 'stay', '那霸住宿退房', { navigable: false, driveTime: '約 30 分' }),
-        item('d3-3', '午餐：A&W 牧港店', 'food', '復古得來速漢堡，麥根沙士漂浮', { restaurantId: 'r-aw', driveTime: '約 30 分' }),
-        item('d3-2', '美國村', 'sight', '北谷海邊街區散步', { mapQuery: '美浜アメリカンビレッジ', placeId: 'ChIJzZoVCAUT5TQRzIueHYt83hs', addressEn: 'Mihama, Chatan, Nakagami District, Okinawa 904-0115', hours: '店家多 10:00–22:00', duration: '2–3 小時', parking: '大型免費町營停車場（約 1,500 台）', parkingFee: '免費', notes: 'ZHYVAGO 咖啡在這裡；傍晚到海邊看夕陽，摩天輪 11:00–22:00、一圈約 15 分鐘', driveTime: '約 35 分', nearby: [{ name: 'ZHYVAGO COFFEE ROASTERY', q: 'ZHYVAGO COFFEE ROASTERY', placeId: 'ChIJh4EKsv4T5TQRU-h2svXc5tk', note: '就在美國村海邊，冷萃咖啡和提拉米蘇；2F 陽台看海' }] }),
+        item('d3-3', '午餐：A&W 牧港店', 'food', '復古得來速漢堡，麥根沙士漂浮', { restaurantId: 'r-aw', driveTime: '約 30 分', nearby: [{ name: 'Blue Seal 牧港本店', q: 'ブルーシール 牧港本店', placeId: '', note: '🍦 Blue Seal 第一家門市，跟 A&W 同一區，開車幾分鐘' }] }),
+        item('d3-2', '美國村', 'sight', '北谷海邊街區散步', { mapQuery: '美浜アメリカンビレッジ', placeId: 'ChIJzZoVCAUT5TQRzIueHYt83hs', addressEn: 'Mihama, Chatan, Nakagami District, Okinawa 904-0115', hours: '店家多 10:00–22:00', duration: '2–3 小時', parking: '大型免費町營停車場（約 1,500 台）', parkingFee: '免費', notes: 'ZHYVAGO 咖啡在這裡；傍晚到海邊看夕陽，摩天輪 11:00–22:00、一圈約 15 分鐘', driveTime: '約 35 分', nearby: [{ name: 'ZHYVAGO COFFEE ROASTERY', q: 'ZHYVAGO COFFEE ROASTERY', placeId: 'ChIJh4EKsv4T5TQRU-h2svXc5tk', note: '就在美國村海邊，冷萃咖啡和提拉米蘇；2F 陽台看海' }, { name: 'Blue Seal 北谷店', q: 'ブルーシール 北谷店', placeId: '', note: '🍦 美國村裡的門市' }, { name: 'Blue Seal Depot Island 店', q: 'ブルーシール デポアイランド店', placeId: '', note: '🍦 Depot Island D 館 2F；旁邊還有 Seaside 店，看完夕陽可以來一支' }] }),
         item('d3-4', '旅館 Check in', 'stay', '入住 BLISSTIA SUITES & RESORT', { stayId: 'stay-onna', driveTime: '步行約 2 分' }),
         item('d3-5', '晚餐：居酒屋 つばき', 'food', '沖繩料理和海鮮，飯店走路 2 分（要先訂位，訂 18:30）', { restaurantId: 'r-tsubaki', time: '18:30' })
       ]
@@ -99,7 +99,7 @@ window.TRIP = (function () {
       weather: { icon: '', status: '', temp: '', rain: '' },
       accommodationId: 'stay-onna',
       itinerary: [
-        item('d4-1', '耍廢日', 'rest', '在飯店好好休息，享受海景', { navigable: false, nearby: [{ name: '青之洞窟', q: '青の洞窟 真栄田岬', placeId: 'ChIJFSBnObgb5TQRQA1ByAocZog', note: '離飯店開車約 10 分；要浮潛或潛水需參加付費行程，不下水的話可以在真榮田岬步道看海' }, { name: '永旺夢樂城沖繩來客夢', q: 'イオンモール沖縄ライカム', placeId: 'ChIJJ_TSFGIS5TQRa_HkdjGALss', note: '離飯店開車約 35 分；有寶可夢中心、LOFT、大水族箱，10:00–22:00' }] }),
+        item('d4-1', '耍廢日', 'rest', '在飯店好好休息，享受海景', { navigable: false, nearby: [{ name: '青之洞窟', q: '青の洞窟 真栄田岬', placeId: 'ChIJFSBnObgb5TQRQA1ByAocZog', note: '離飯店開車約 10 分；要浮潛或潛水需參加付費行程，不下水的話可以在真榮田岬步道看海' }, { name: '永旺夢樂城沖繩來客夢', q: 'イオンモール沖縄ライカム', placeId: 'ChIJJ_TSFGIS5TQRa_HkdjGALss', note: '離飯店開車約 35 分；有寶可夢中心、LOFT、大水族箱，10:00–22:00' }, { name: 'Blue Seal 沖繩來客夢店', q: 'ブルーシール 沖縄ライカム店', placeId: '', note: '🍦 在永旺來客夢裡，營業時間跟商場一樣' }] }),
         item('d4-l', '午餐：濱之家 Hamanoya', 'food', '整條魚料理，奶油香煎最有名', { restaurantId: 'r-hamanoya', time: '11:00', departDrive: '約 10 分', driveTime: '約 10 分' }),
         item('d4-r', '回旅館', 'stay', '回 BLISSTIA 繼續耍廢，泡泳池、Lounge、大浴場', { stayId: 'stay-onna', driveTime: '步行約 2 分' }),
         item('d4-2', '晚餐：Yanbaru Meat', 'food', '牛排和西式小菜，飯店附近', { restaurantId: 'r-yanbaru', time: '18:30' })
@@ -112,7 +112,7 @@ window.TRIP = (function () {
       accommodationId: 'stay-north',
       itinerary: [
         item('d5-1', '旅館 Check out', 'stay', '恩納村住宿退房', { navigable: false, driveTime: '約 35 分' }),
-        item('d5-2', '許田休息站', 'shopping', '道之驛，沿途小歇', { mapQuery: '道の駅 許田', placeId: 'ChIJFfz3q_H_5DQRttsFg7-7wLE', addressEn: '17-1 Kyoda, Nago, Okinawa 905-0024', hours: '8:30–19:00', duration: '30–40 分鐘', parking: '道路兩側都有停車場，北上時停左側再走天橋過去', parkingFee: '免費', notes: '可買美麗海水族館優惠票；有天婦羅、沙翁、芒果冰；冷藏櫃找沖繩限定的 KOKUTO CHOCOLAT 黑糖巧克力甜點（IG 必吃）；部分攤位只收現金', driveTime: '約 35 分' }),
+        item('d5-2', '許田休息站', 'shopping', '道之驛，沿途小歇', { mapQuery: '道の駅 許田', placeId: 'ChIJFfz3q_H_5DQRttsFg7-7wLE', addressEn: '17-1 Kyoda, Nago, Okinawa 905-0024', hours: '8:30–19:00', duration: '30–40 分鐘', parking: '道路兩側都有停車場，北上時停左側再走天橋過去', parkingFee: '免費', notes: '可買美麗海水族館優惠票；有天婦羅、沙翁、芒果冰；冷藏櫃找沖繩限定的 KOKUTO CHOCOLAT 黑糖巧克力甜點（IG 必吃）；部分攤位只收現金', driveTime: '約 35 分', nearby: [{ name: 'Blue Seal 名護店', q: 'ブルーシール 名護店', placeId: '', note: '🍦 北部唯一的門市（名護市東江），往北走要稍微繞一點路' }] }),
         item('d6-1', '古宇利大橋', 'sight', '開車跨海兜風', { mapQuery: '古宇利大橋', placeId: 'ChIJyy0FRAhZ5DQRIfztLp8vdWc', addressEn: 'Kouri, Nakijin, Okinawa 905-0406', duration: '20–30 分鐘', parking: '過橋前右側「古宇利大橋南展望所」有停車場，可拍大橋全景', notes: '全長約 2 km，晴天中午海最藍；過橋右轉約 1 km 就是古宇利海洋塔', driveTime: '約 3 分' }),
         item('d6-4', '午餐：沖繩蝦蝦飯', 'food', '古宇利島蝦蝦飯（可用 App 先點餐，營業到 16:00）', { restaurantId: 'r-shrimp', driveTime: '步行約 2 分' }),
         item('d6-2', '古宇利島の駅 ソラハシ', 'shopping', '島上的休息站：伴手禮、冰淇淋、沙翁', { mapQuery: '古宇利島の駅 ソラハシ', placeId: 'ChIJncJ2hLVZ5DQRThAlpBtjD00', mapUrl: 'https://share.google/htBDdQVQR2aHsdqph', addressEn: '323-1 Kouri, Nakijin, Kunigami District, Okinawa 905-0406', hours: '9:00–19:00', phone: '0980-56-2128', duration: '30–40 分鐘', parking: '有停車場；車可以停這裡，走路去蝦蝦飯和始まりの洞窟', notes: '評價推薦沙翁（開口笑）和牛奶冰淇淋；有些島上才買得到的伴手禮；就在蝦蝦飯旁邊', driveTime: '步行約 8 分' }),
@@ -145,8 +145,8 @@ window.TRIP = (function () {
       itinerary: [
         item('d7-1', '早餐：Yukurina 飯店早餐', 'food', '外帶早餐盒，吃完再整理行李、退房', { navigable: false, notes: '# 早餐形式\n外帶早餐盒（早餐 BOX），不是自助餐\n供應時間：早上 8:00–11:00\n內容以麵包、輕食便當為主，份量比較精簡，住客評價簡單好吃\n前台可以拿濾掛式咖啡\n# 在哪裡吃\n房間、陽台、木造露台、屋頂都可以\n也可以帶出門，到海邊或海洋博公園邊看海邊吃' }),
         item('d7-2', '旅館 Check out', 'stay', '北部住宿退房', { navigable: false, driveTime: '約 1 小時 50 分（走高速，已多抓 30 分）', notes: '⚠️ 沖繩自動車道宜野座 IC–許田 IC 在 2027/1/6–3/31 整天施工管制，可能塞車，車程已多抓 30 分鐘（平常約 1 小時 20 分）。許田 IC 上、西原 IC 下，ETC 約 ¥1,000' }),
-        item('d7-3', '逛街：PARCO CITY', 'shopping', '浦添的購物中心', { mapQuery: 'サンエー浦添西海岸 PARCO CITY', placeId: 'ChIJxZQf9gpr5TQRwLWyT5Osigc', addressEn: '3-1-1 Irijima, Urasoe, Okinawa 901-2123', hours: '10:00–22:00', duration: '3 小時以上', parking: '大型停車場（假日找車位要等一下）', notes: '三層樓，有 UNIQLO、GU、無印、Daiso、ABC-Mart、LEGO 等；美食街看得到海景；退稅櫃台在 1F', driveTime: '約 20 分' }),
-        item('d7-4', '旅館 Check in', 'stay', '入住 Hotel Torifito 那霸旭橋', { stayId: 'stay-naha-2', driveTime: '步行約 15 分（開車約 5 分）' }),
+        item('d7-3', '逛街：PARCO CITY', 'shopping', '浦添的購物中心', { mapQuery: 'サンエー浦添西海岸 PARCO CITY', placeId: 'ChIJxZQf9gpr5TQRwLWyT5Osigc', addressEn: '3-1-1 Irijima, Urasoe, Okinawa 901-2123', hours: '10:00–22:00', duration: '3 小時以上', parking: '大型停車場（假日找車位要等一下）', notes: '三層樓，有 UNIQLO、GU、無印、Daiso、ABC-Mart、LEGO 等；美食街看得到海景；退稅櫃台在 1F', driveTime: '約 20 分', nearby: [{ name: 'Blue Seal 浦添 PARCO CITY 店', q: 'ブルーシール 浦添パルコシティ店', placeId: '', note: '🍦 就在 PARCO CITY 1F' }] }),
+        item('d7-4', '旅館 Check in', 'stay', '入住 Hotel Torifito 那霸旭橋', { stayId: 'stay-naha-2', driveTime: '步行約 15 分（開車約 5 分）', nearby: [{ name: 'Blue Seal Palette 久茂地店', q: 'ブルーシール パレットくもじ店', placeId: '', note: '🍦 走路約 10 分；飯店 13:00 後也會送每人一球 Blue Seal' }] }),
         item('d7-5', '晚餐：Shima Shabushabu Nakama 島', 'food', '涮涮鍋晚餐（約 1/8 開放訂位，訂 19:30）', { restaurantId: 'r-nakama', time: '19:30' })
       ]
     },
@@ -159,7 +159,7 @@ window.TRIP = (function () {
       itinerary: [
         item('d8-1', '午餐：POCO CAFE', 'food', '沖繩家常菜午餐（塔可飯、沖繩麵）', { restaurantId: 'r-poco', departDrive: '約 13 分（步行約 25 分）', driveTime: '約 30 分' }),
         item('d8-2', '豐崎百貨', 'shopping', 'iias 沖繩豐崎', { mapQuery: 'iias沖縄豊崎', placeId: 'ChIJj-bxt39p5TQRVVi5ETcWlRM', addressEn: '3-35 Toyosaki, Tomigusuku, Okinawa 901-0225', hours: '10:00–21:00', duration: '2–3 小時', parking: '室內停車場', parkingFee: '免費', notes: '豐崎 LOFT 在 3F；有 UNIQLO、GU、超市可買伴手禮；旁邊就是 Ashibinaa Outlet', driveTime: '步行約 5 分', nearby: [{ name: '豐崎 LOFT', q: '豊崎ロフト', placeId: 'ChIJH8VZ7Ilp5TQRVKVM97AdiUA', note: '就在 iias 3F，文具、雜貨、美妝' }] }),
-        item('d8-3', 'Ashibinaa Outlet', 'shopping', '沖繩 Outlet 購物', { mapQuery: '沖縄アウトレットモール あしびなー', placeId: 'ChIJ98yehgto5TQRJj4hYbNQH9U', addressEn: '1-188 Toyosaki, Tomigusuku, Okinawa 901-0225', hours: '10:00–20:00', duration: '2–3 小時', parking: '大型停車場', parkingFee: '免費', notes: '開放式 Outlet，離機場約 15 分鐘；有投幣置物櫃；逛完可走去隔壁 iias', driveTime: '約 40 分（傍晚可能塞車）' }),
+        item('d8-3', 'Ashibinaa Outlet', 'shopping', '沖繩 Outlet 購物', { mapQuery: '沖縄アウトレットモール あしびなー', placeId: 'ChIJ98yehgto5TQRJj4hYbNQH9U', addressEn: '1-188 Toyosaki, Tomigusuku, Okinawa 901-0225', hours: '10:00–20:00', duration: '2–3 小時', parking: '大型停車場', parkingFee: '免費', notes: '開放式 Outlet，離機場約 15 分鐘；有投幣置物櫃；逛完可走去隔壁 iias', driveTime: '約 40 分（傍晚可能塞車）', nearby: [{ name: 'Blue Seal 豐崎店', q: 'ブルーシール 豊崎店', placeId: '', note: '🍦 在 Tomiton 裡，從 Outlet 就看得到招牌；有豐崎店限定的漢堡、熱狗' }] }),
         item('d8-4', '晚餐：HAMA 壽司', 'food', '迴轉壽司晚餐，平板點餐可切中文', { restaurantId: 'r-hama' })
       ]
     },
