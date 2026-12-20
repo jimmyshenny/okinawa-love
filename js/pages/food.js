@@ -130,8 +130,8 @@
     var navU = App.navUrl(r), mapU = App.mapUrl(r);
     var rows = [['日文名稱', v(r.nameJa)], ['分類', v(r.type)], ['區域', v(r.area)], [k === 'sight' ? '門票' : '價格', v(r.price)], [K.rec, has(r.recommend) ? U.lines(r.recommend) : v('')],
       ['營業時間', v(r.hours)], ['地址', v(r.address)], ['電話', has(r.phone) ? '<a href="tel:' + esc(r.phone) + '">' + esc(r.phone) + '</a>' : v('')],
-      ['菜單', v(r.menu)], ['預約資訊', has(r.reservationInfo) ? U.lines(r.reservationInfo) : v('')], ['停車', has(r.parking) ? U.lines(r.parking) : v('')], ['注意事項', has(r.notes) ? U.lines(r.notes) : v('', '—')]]
-      .filter(function (x) { return k === 'eat' || ['日文名稱', '菜單', '預約資訊', '價格', '門票'].indexOf(x[0]) < 0 || has(r[{ '日文名稱': 'nameJa', '菜單': 'menu', '預約資訊': 'reservationInfo', '價格': 'price', '門票': 'price' }[x[0]]]); });
+      ['菜單', v(r.menu)], ['預約資訊', has(r.reservationInfo) ? U.lines(r.reservationInfo) : v('')], ['停車', has(r.parking) ? U.lines(r.parking) : v('')], ['注意事項', has(r.notes) ? U.lines(r.notes) : v('')]]
+      .filter(function (x) { return x[1].indexOf('class="tbd') < 0; }); // 沒資料的欄位不顯示（按「編輯」還是可以補）
     var html = (has(r.photoId) ? '<figure style="margin:0 0 12px"><img data-lphoto="' + esc(r.photoId) + '" alt="" style="width:100%;max-height:220px;object-fit:cover;border-radius:12px;display:block;background:var(--mist-soft)"></figure>'
       : has(r.photo) ? '<figure style="margin:0 0 12px"><img src="' + esc(r.photo) + '" alt="" referrerpolicy="no-referrer" style="width:100%;max-height:220px;object-fit:cover;border-radius:12px;display:block" onerror="this.parentNode.remove()">' +
         (has(r.photoCredit) ? '<figcaption class="tiny muted" style="margin-top:4px">照片：' + esc(r.photoCredit) + '</figcaption>' : '') + '</figure>' : '') +
@@ -139,7 +139,7 @@
         (r.day ? '<span class="pill blue">安排在 Day ' + esc(r.day) + '</span>' : '<span class="pill sand">尚未安排日期</span>') +
         (r.needReservation ? '<span class="pill peach">需訂位</span>' : '') + (r.addedBy ? '<span class="pill sand">' + esc(r.addedBy) + '想去</span>' : '') + (r.source === 'IG' ? '<span class="pill sand">IG 收藏</span>' : '') + '</div>' +
       (has(r.description) ? '<p style="margin:0 0 12px">' + esc(r.description) + '</p>' : '') +
-      '<dl class="kv">' + rows.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>'; }).join('') + '</dl>' +
+      (rows.length ? '<dl class="kv">' + rows.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>'; }).join('') + '</dl>' : '') +
       '<label class="field" style="margin-top:14px"><span>快速修改狀態</span><select id="quick-status">' +
         (['wishlist', 'visited'].indexOf(r.status) >= 0 || !STATUS[r.status] ? '<option value="" selected disabled>未設定</option>' : '') +
         statusOptions(k).filter(function (o) { return o[0] !== 'wishlist' && o[0] !== 'visited'; }).map(function (o) {
