@@ -172,7 +172,7 @@
               (needRes ? '<span class="pill peach">需訂位</span>' : '') +
               (it.needTicket ? '<span class="pill blue">需買票</span>' : '') +
               (r && r.status === 'reserved' ? '<span class="pill green">已預約</span>' : '') +
-              (it.custom ? '<span class="pill plum">' + ic('plus', 11) + '自己加的</span>' : (it.edited ? '<span class="pill plum">' + ic('edit', 11) + '已修改</span>' : '')) + '</span>' +
+              (it.custom ? '<span class="pill plum">' + ic('plus', 11) + '自己加的</span>' : '') + '</span>' +
             '<span class="tl-name">' + esc(it.name) + '</span>' +
             (has(it.description) ? '<span class="tl-desc">' + esc(it.description) + '</span>' : '') +
           '</button>' +
