@@ -125,6 +125,7 @@
     files = Array.prototype.slice.call(files || []);
     if (!files.length) return;
     U.toast('照片處理中…');
+    App.hold(1);
     var done = 0;
     files.reduce(function (p, f) {
       return p.then(function () {
@@ -137,7 +138,8 @@
         });
       });
     }, Promise.resolve()).then(function () { U.toast('已新增 ' + done + ' 張照片'); App.rerender(); })
-      .catch(function (e) { U.toast('照片儲存失敗：' + e.message); App.rerender(); });
+      .catch(function (e) { U.toast('照片儲存失敗：' + e.message); App.rerender(); })
+      .then(function () { App.hold(-1); });
   }
 
   function openPhoto(id) {
@@ -172,7 +174,11 @@
     });
   }
 
-  var saveTimer;
+  // 目前打開的日記：切到別的 App 或關掉網站前先存好；對方有新內容時更新沒在打字的欄位
+  var live = null;
+  document.addEventListener('visibilitychange', function () { if (live && document.visibilityState === 'hidden') live.flush(); });
+  window.addEventListener('pagehide', function () { if (live) live.flush(); });
+  window.addEventListener('okinawa:data', function () { if (live) live.pull(); });
   App.register('memories', {
     render: function (p) {
       if (p[0] === 'day') return dayPage(Number(p[1]) || 1);
@@ -185,21 +191,23 @@
         inp.addEventListener('change', function () { upload(inp.files, Number(inp.dataset.upload)); inp.value = ''; });
       });
       var dayN = p[0] === 'day' ? Number(p[1]) || 1 : 0;
-      root.querySelectorAll('[data-j]').forEach(function (el) {
-        el.addEventListener('input', function () {
-          clearTimeout(saveTimer);
-          saveTimer = setTimeout(function () {
-            var patch = {}; patch[el.dataset.j] = el.value; saveJournal(dayN, patch);
-            var s = root.querySelector('#j-saved'); if (s) s.textContent = '已自動儲存 · ' + App.fmtTime(new Date().toISOString());
-          }, 500);
-        });
-      });
-      function flush() {
-        clearTimeout(saveTimer);
-        if (!dayN) return;
-        var patch = {}; root.querySelectorAll('[data-j]').forEach(function (el) { patch[el.dataset.j] = el.value; });
-        if (Object.keys(patch).length) saveJournal(dayN, patch);
+      var els = Array.prototype.slice.call(root.querySelectorAll('[data-j]'));
+      // 每一欄各自儲存：只寫「自己改過的那一欄」，不會蓋到對方剛同步進來的內容
+      function commit(el) {
+        clearTimeout(el._t);
+        if (!el._dirty) return;
+        el._dirty = false;
+        var patch = {}; patch[el.dataset.j] = el.value; saveJournal(dayN, patch);
+        var s = root.querySelector('#j-saved'); if (s) s.textContent = '已自動儲存 · ' + App.fmtTime(new Date().toISOString());
       }
+      function pull(el) { if (el._dirty) return; var v = journal(dayN)[el.dataset.j] || ''; if (el.value !== v) el.value = v; }
+      els.forEach(function (el) {
+        el.addEventListener('input', function () { el._dirty = true; clearTimeout(el._t); el._t = setTimeout(function () { commit(el); }, 500); });
+        el.addEventListener('focus', function () { pull(el); });
+        el.addEventListener('blur', function () { commit(el); });
+      });
+      function flush() { els.forEach(commit); }
+      live = els.length ? { flush: flush, pull: function () { els.forEach(function (el) { if (el !== document.activeElement) pull(el); }); } } : null;
       root.addEventListener('click', function (e) {
         var b = e.target.closest('button'); if (!b) return;
         if (b.dataset.stamp !== undefined || b.dataset.mood) flush();

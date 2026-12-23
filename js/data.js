@@ -45,29 +45,36 @@ window.TRIP = (function () {
       departDrive: '',     // 連住日：從飯店出發到這一站的車程（顯示在這站上方）
       driveTime: '',       // 到下一站的車程，例如 '約 25 分'（留空就不顯示）
       driveDistance: '',   // 到下一站的距離，例如 '12 km'
+      driveMin: null,      // 推算用：到下一站幾分鐘（留空就從 driveTime 的文字抓）
+      stayMin: null,       // 推算用：停留幾分鐘（留空就從 duration 抓，再沒有就用類別預設）
+      notBefore: '',       // 推算用：不會早於這個時間（例如晚餐店 17:00 才開）
+      noEta: false,        // true = 不推算時間（例如：前一天就能辦的線上報到）
       navigable: true      // false = 不需要導航（例如：上飛機）
     }, opts || {});
   }
 
+  // wx：天氣看哪裡（weatherLocations 的 id）；start：這天幾點開始，用來推算沒填時間的站（約 xx:xx）
   var days = [
     {
+      wx: 'naha', start: '',
       id: 'd1', day: 1, date: '2027-03-02', weekday: '星期二', area: '那霸',
       theme: '啟程，奔赴沖繩',
       weather: { icon: '', status: '', temp: '', rain: '' },
       accommodationId: 'stay-naha-1',
       itinerary: [
-        item('d1-1b', '線上報到', 'transport', '出門前先在星宇官網線上報到、取得登機證', { navigable: false, link: 'https://www.starlux-airlines.com/zh-TW/check-in-fly/check-in-now/online-check-in', linkLabel: '星宇線上報到', notes: '起飛前 48–1 小時開放（2/28 11:40 起就能辦），建議出門前先辦好，省去櫃台排隊。有托運行李的話，要在起飛 1 小時前（10:40 前）完成托運。登機門和登機時間可能更改，到機場再確認一次' }),
+        item('d1-1b', '線上報到', 'transport', '出門前先在星宇官網線上報到、取得登機證', { noEta: true, navigable: false, link: 'https://www.starlux-airlines.com/zh-TW/check-in-fly/check-in-now/online-check-in', linkLabel: '星宇線上報到', notes: '起飛前 48–1 小時開放（2/28 11:40 起就能辦），建議出門前先辦好，省去櫃台排隊。有托運行李的話，要在起飛 1 小時前（10:40 前）完成托運。登機門和登機時間可能更改，到機場再確認一次' }),
         item('d1-1', '桃園國際機場 第一航廈', 'transport', '9:30 抵達機場，車停第一航廈 P1 停車場', { time: '09:30', mapQuery: '桃園國際機場 第一航廈 P1停車場', placeId: 'ChIJRe0zvkafQjQR1FqaR2m0fA8', parking: '第一航廈 P1 停車場（平面，約 912 位，靠台四線端）', addressEn: 'Terminal 1, Hangzhan S Rd, Dayuan District, Taoyuan City 337', hours: '24 小時', parkingFee: '第 1 小時 NT$30，之後每半小時 +NT$20，每日上限 NT$490（停 9 天約 NT$4,400）', notes: '星宇 JX870 11:40 從第一航廈起飛，9:30 到機場。P1 不能預約，看現場車位；滿了可改停第一航廈 P2。記得拍下停車區域，回國在停車場自動繳費機付款再出場' }),
         item('d1-2', '機場 Check in', 'transport', '辦理報到、托運行李', { navigable: false, baggageTips: 'outbound', notes: '出發前兩人都要先填好 Visit Japan Web，把入境 QR Code 截圖存在手機裡（詳見「工具 › 出發準備」）' }),
         item('d1-3', '上飛機', 'transport', '星宇 JX870 桃園 T1 → 那霸，14:15 抵達（當地時間）', { time: '11:40', navigable: false, notes: '登機時間以登機證上印的為準。一般起飛前 30–40 分鐘開始登機、約 15–20 分鐘前關閉登機門，建議 11:00 前到登機門。機上全程不能用行動電源，手機先充飽' }),
-        item('d1-4', '抵達沖繩', 'transport', '那霸機場國際線入境', { time: '14:15', vjwQr: true, mapQuery: '那覇空港', placeId: 'ChIJjSyLjsRp5TQRkP5WN6rOTFA', addressEn: '150 Kagamizu, Naha, Okinawa 901-0142', notes: '租車公司多在機場外，入境後到租車櫃台／接駁巴士站搭車去取車；入境大廳就有 Pork Tamago 飯糰' }),
-        item('d1-5', '租車', 'transport', '取車並確認保險、ETC、油種', { mapQuery: '' , notes: '取車檢查清單在「交通 › 租車」', driveTime: '約 25 分' }),
+        item('d1-4', '抵達沖繩', 'transport', '那霸機場國際線入境', { time: '14:15', stayMin: 60, driveMin: 0, vjwQr: true, mapQuery: '那覇空港', placeId: 'ChIJjSyLjsRp5TQRkP5WN6rOTFA', addressEn: '150 Kagamizu, Naha, Okinawa 901-0142', notes: '租車公司多在機場外，入境後到租車櫃台／接駁巴士站搭車去取車；入境大廳就有 Pork Tamago 飯糰' }),
+        item('d1-5', '租車', 'transport', '取車並確認保險、ETC、油種', { stayMin: 60, mapQuery: '' , notes: '取車檢查清單在「交通 › 租車」', driveTime: '約 25 分' }),
         item('d1-6', '旅館 Check in', 'stay', '入住 HOTEL AZAT 那霸', { stayId: 'stay-naha-1', driveTime: '約 10 分（也可搭單軌）' }),
         item('d1-7', '國際通 逛街', 'shopping', '第一晚散步、逛唐吉訶德、買伴手禮', { mapQuery: '国際通り 那覇', placeId: 'ChIJMS9BUXdp5TQRAl6RXvY5aY0', hours: '店家多 10:00–22:00 左右，唐吉訶德營業到深夜', duration: '2–3 小時', parking: '沿路多為收費停車場；也可搭單軌電車到「牧志」或「縣廳前」站', notes: '約 1.6 km 長的購物大街，旁邊巷子通往第一牧志公設市場與 Pork Tamago 飯糰本店', driveTime: '步行約 3 分', nearby: [{ name: '唐吉訶德 那霸壺川店', q: 'ドン・キホーテ 那覇壺川店', placeId: 'ChIJ34qmQV5p5TQR8a3NXd0fmR0', note: '營業到凌晨 3:00，比國際通店大、人比較少；從國際通開車約 10 分' }, { name: 'Blue Seal 國際通店', q: 'ブルーシール 国際通り店', placeId: '', note: '🍦 就在國際通上（牧志），逛街順便吃' }] }),
         item('d1-8', '晚餐：Buchi 燒肉', 'food', '燒肉晚餐（2/1 開放訂位，18:40 場，保留 10 分鐘）', { restaurantId: 'r-buchi', time: '18:40' })
       ]
     },
     {
+      wx: 'naha', start: '10:00',
       id: 'd2', day: 2, date: '2027-03-03', weekday: '星期三', area: '那霸',
       theme: '瀨長島海風漫遊',
       weather: { icon: '', status: '', temp: '', rain: '' },
@@ -81,19 +88,21 @@ window.TRIP = (function () {
       ]
     },
     {
+      wx: 'onna', start: '10:30',
       id: 'd3', day: 3, date: '2027-03-04', weekday: '星期四', area: '恩納村',
       theme: '美式風情漫步',
       weather: { icon: '', status: '', temp: '', rain: '' },
       accommodationId: 'stay-onna',
       itinerary: [
-        item('d3-1', '旅館 Check out', 'stay', '那霸住宿退房', { navigable: false, driveTime: '約 30 分' }),
-        item('d3-3', '午餐：GORDIE\'S', 'food', '炭烤厚牛肉漢堡，美式復古小店', { restaurantId: 'r-gordies', driveTime: '約 35 分', alternatives: [{ name: 'A&W 牧港店', q: 'A&W 牧港店', placeId: 'ChIJk5jkbZxs5TQR9YajcZ3aWXw', note: '原本的安排：復古得來速、麥根沙士漂浮；觀光客多，點餐可能要排 30 分鐘' }, { name: '浜屋（沖繩麵）', q: '浜屋 北谷', placeId: '', note: '北谷的人氣沖繩麵，10:00–17:30（L.O. 17:00），只收現金，有免費停車場' }, { name: 'タコライスカフェ きじむなあ', q: 'タコライスカフェ きじむなあ デポアイランド店', placeId: '', note: '就在美國村 Depot Island，歐姆蛋塔可飯，配料和辣度可以自己選' }] }),
+        item('d3-1', '旅館 Check out', 'stay', '那霸住宿退房', { navigable: false, driveTime: '約 40 分' }),
+        item('d3-3', '午餐：GORDIE\'S', 'food', '炭烤厚牛肉漢堡，美式復古小店', { restaurantId: 'r-gordies', driveTime: '約 5 分', alternatives: [{ name: 'A&W 牧港店', q: 'A&W 牧港店', placeId: 'ChIJk5jkbZxs5TQR9YajcZ3aWXw', note: '原本的安排：復古得來速、麥根沙士漂浮；觀光客多，點餐可能要排 30 分鐘' }, { name: '浜屋（沖繩麵）', q: '浜屋 北谷', placeId: '', note: '北谷的人氣沖繩麵，10:00–17:30（L.O. 17:00），只收現金，有免費停車場' }, { name: 'タコライスカフェ きじむなあ', q: 'タコライスカフェ きじむなあ デポアイランド店', placeId: '', note: '就在美國村 Depot Island，歐姆蛋塔可飯，配料和辣度可以自己選' }] }),
         item('d3-2', '美國村', 'sight', '北谷海邊街區散步', { mapQuery: '美浜アメリカンビレッジ', placeId: 'ChIJzZoVCAUT5TQRzIueHYt83hs', addressEn: 'Mihama, Chatan, Nakagami District, Okinawa 904-0115', hours: '店家多 10:00–22:00', duration: '2–3 小時', parking: '大型免費町營停車場（約 1,500 台）', parkingFee: '免費', notes: 'ZHYVAGO 咖啡在這裡；傍晚到海邊看夕陽，摩天輪 11:00–22:00、一圈約 15 分鐘', driveTime: '約 35 分', nearby: [{ name: 'ZHYVAGO COFFEE ROASTERY', q: 'ZHYVAGO COFFEE ROASTERY', placeId: 'ChIJh4EKsv4T5TQRU-h2svXc5tk', note: '就在美國村海邊，冷萃咖啡和提拉米蘇；2F 陽台看海' }, { name: 'Blue Seal 北谷店', q: 'ブルーシール 北谷店', placeId: '', note: '🍦 美國村裡的門市' }, { name: 'Blue Seal Depot Island 店', q: 'ブルーシール デポアイランド店', placeId: '', note: '🍦 Depot Island D 館 2F；旁邊還有 Seaside 店，看完夕陽可以來一支' }] }),
         item('d3-4', '旅館 Check in', 'stay', '入住 BLISSTIA SUITES & RESORT', { stayId: 'stay-onna', driveTime: '步行約 2 分' }),
         item('d3-5', '晚餐：居酒屋 つばき', 'food', '沖繩料理和海鮮，飯店走路 2 分（要先訂位，訂 18:30）', { restaurantId: 'r-tsubaki', time: '18:30' })
       ]
     },
     {
+      wx: 'onna', start: '',
       id: 'd4', day: 4, date: '2027-03-05', weekday: '星期五', area: '恩納村',
       theme: '甜蜜耍廢時光',
       weather: { icon: '', status: '', temp: '', rain: '' },
@@ -106,6 +115,7 @@ window.TRIP = (function () {
       ]
     },
     {
+      wx: 'north', start: '10:30',
       id: 'd5', day: 5, date: '2027-03-06', weekday: '星期六', area: '北部',
       theme: '古宇利島環島',
       weather: { icon: '', status: '', temp: '', rain: '' },
@@ -116,7 +126,7 @@ window.TRIP = (function () {
         item('d6-1', '古宇利大橋', 'sight', '開車跨海兜風', { mapQuery: '古宇利大橋', placeId: 'ChIJyy0FRAhZ5DQRIfztLp8vdWc', addressEn: 'Kouri, Nakijin, Okinawa 905-0406', duration: '20–30 分鐘', parking: '過橋前右側「古宇利大橋南展望所」有停車場，可拍大橋全景', notes: '全長約 2 km，晴天中午海最藍；過橋右轉約 1 km 就是古宇利海洋塔', driveTime: '約 3 分' }),
         item('d6-4', '午餐：沖繩蝦蝦飯', 'food', '古宇利島蝦蝦飯（可用 App 先點餐，營業到 16:00）', { restaurantId: 'r-shrimp', driveTime: '步行約 2 分' }),
         item('d6-2', '古宇利島の駅 ソラハシ', 'shopping', '島上的休息站：伴手禮、冰淇淋、沙翁', { mapQuery: '古宇利島の駅 ソラハシ', placeId: 'ChIJncJ2hLVZ5DQRThAlpBtjD00', mapUrl: 'https://share.google/htBDdQVQR2aHsdqph', addressEn: '323-1 Kouri, Nakijin, Kunigami District, Okinawa 905-0406', hours: '9:00–19:00', phone: '0980-56-2128', duration: '30–40 分鐘', parking: '有停車場；車可以停這裡，走路去蝦蝦飯和始まりの洞窟', notes: '評價推薦沙翁（開口笑）和牛奶冰淇淋；有些島上才買得到的伴手禮；就在蝦蝦飯旁邊', driveTime: '步行約 8 分' }),
-        item('d6-3', '始まりの洞窟（チグヌ浜）', 'sight', '海邊洞窟拍照，從ソラハシ走過去', { mapQuery: 'チグヌ浜 始まりの洞窟 古宇利島', placeId: 'ChIJtSw1wz9Z5DQRLL32XVrluEc', hours: '24 小時', duration: '20–30 分鐘', parking: '附近幾乎沒有停車位，車停ソラハシ走過去', notes: '下到海邊面向大海往右看，石頭和階梯之間有小洞窟入口；岩石很滑、沿路要走路邊，注意來車；也是看夕陽的好地方', driveTime: '走回ソラハシ取車，開車約 5 分' }),
+        item('d6-3', '始まりの洞窟（チグヌ浜）', 'sight', '海邊洞窟拍照，從ソラハシ走過去', { driveMin: 13, mapQuery: 'チグヌ浜 始まりの洞窟 古宇利島', placeId: 'ChIJtSw1wz9Z5DQRLL32XVrluEc', hours: '24 小時', duration: '20–30 分鐘', parking: '附近幾乎沒有停車位，車停ソラハシ走過去', notes: '下到海邊面向大海往右看，石頭和階梯之間有小洞窟入口；岩石很滑、沿路要走路邊，注意來車；也是看夕陽的好地方', driveTime: '走回ソラハシ取車，開車約 5 分' }),
         item('d6-1b', '古宇利海洋塔', 'sight', '海拔 82m 的觀景塔，看古宇利大橋全景', { mapQuery: '古宇利オーシャンタワー', placeId: 'ChIJEx3cOjJY5DQRJM-BcuwWU-g', address: '沖縄県国頭郡今帰仁村古宇利538', hours: '10:00–18:00（最後入館 17:30）', ticket: '大人 ¥1,000（含自動駕駛遊園車、貝殼博物館、觀景台）', parking: '停車場約 200 台', parkingFee: '免費', duration: '1 小時', notes: '過古宇利大橋右轉約 1 km 就到；搭自動駕駛遊園車上觀景台，餐廳有南瓜愛心鬆餅、拿坡里披薩', needTicket: true, reservation: '【何時買】出發前 1–2 週網路買就好。【怎麼買】古宇利海洋塔官網、VELTRA 或 KKday 事前購票，大人約 ¥900–1,000，現場出示憑證換票；也可以現場買。', driveTime: '約 5 分' }),
         item('d6-5', '心型岩 & 渡海沙灘', 'sight', '看心型岩、渡海沙灘，等夕陽（約 18:33）', { mapQuery: 'ハートロック 古宇利島', placeId: 'ChIJf3Y9SjJY5DQRIZUnKV_U1Hg', addressEn: 'Kouri, Nakijin, Kunigami District, Okinawa 905-0406（Tinu Beach）', hours: '24 小時', duration: '40 分鐘–1 小時', parking: '沒有公共停車場，附近私人停車場約 ¥300', parkingFee: '約 ¥200–500', notes: '下到沙灘的步道又陡又滑，別穿夾腳拖；退潮時心型更清楚，出發前查潮汐；觀光客多，拍照要排隊。這天在這裡看夕陽：日落約 18:33，17:45 前後到就好。步道很陡，天全黑前就要走回停車處，帶手機手電筒；看完約 18:50 出發，開車約 30 分到ゆくるば吃晚餐', driveTime: '約 30 分' }),
         item('d5-5', '晚餐：ゆくるば', 'food', '備瀬的阿古豬涮涮鍋（看完夕陽直接過來，訂 19:30）', { restaurantId: 'r-yukuruba', time: '19:30', driveTime: '約 5 分' }),
@@ -124,6 +134,7 @@ window.TRIP = (function () {
       ]
     },
     {
+      wx: 'north', start: '08:00',
       id: 'd6', day: 6, date: '2027-03-07', weekday: '星期日', area: '北部',
       theme: '美麗海藍色世界',
       weather: { icon: '', status: '', temp: '', rain: '' },
@@ -134,10 +145,11 @@ window.TRIP = (function () {
         item('d6-a', '翡翠海灘', 'sight', '水族館旁的白沙灘，散步拍照', { mapQuery: 'エメラルドビーチ 海洋博公園', placeId: 'ChIJk4Fw-Dn65DQRkdNLoaBpJLI', duration: '30–40 分鐘', parking: '在海洋博公園內，車可以繼續停水族館的停車場走過去', parkingFee: '免費', notes: '11 月到 3 月不開放游泳，散步拍照就好；海水很清、沙子很細，沒有遮蔭記得防曬。海牛館旁邊的樓梯往下還有一個小沙灘', driveTime: '約 5 分' }),
         item('d6-l', '午餐：ふくぎ屋', 'food', '福木林道裡的沖繩麵', { restaurantId: 'r-fukugiya', driveTime: '步行即到' }),
         item('d6-b', '備瀬福木林道', 'sight', '福木樹蔭下的老村落散步', { mapQuery: '備瀬のフクギ並木', placeId: 'ChIJ6z_osjv65DQRNpoSOgG1iqM', hours: '24 小時', duration: '1–1.5 小時', parking: '村子入口有幾個小停車場，免費的不好找，收費的約 ¥500', notes: '整條走完來回約 1 小時，可以租腳踏車或電動滑板車；路上有小咖啡店和紅豆冰（ぜんざい）；走到底是海邊，很適合看夕陽；蚊子多，記得防蚊', driveTime: '約 15 分' }),
-        item('d6-d', '晚餐：沖縄そばと島どうふ TOPU', 'food', '自製島豆腐和沖繩麵，在地平價', { restaurantId: 'r-topu', nearby: [{ name: 'Kana Sando', q: '金三度 本部', placeId: 'ChIJZzzV9db75DQR_Qu5FvKwjKo', note: '家庭沖繩居酒屋，18:00–23:00；父子現場表演三線和民謠，最後可以上台拍照' }, { name: '居酒屋 琉波', q: '居酒屋 琉波 本部', placeId: 'ChIJVwIHiDT75DQRuMmWfCAB9sI', note: '在地人常來，17:00–22:30；推薦炸雞、鮮蝦春捲、牛肉豆腐味噌炒' }, { name: 'やまちゃん', q: 'やまちゃん 本部 山川', placeId: 'ChIJv3AtLtP75DQR5oXZ5rdFFTk', note: '就在飯店旁，18:00–20:20；超平價，推薦炸雞（菜單 30 號）、苦瓜炒；日文菜單、只收現金' }] })
+        item('d6-d', '晚餐：沖縄そばと島どうふ TOPU', 'food', '自製島豆腐和沖繩麵，在地平價', { notBefore: '17:30', restaurantId: 'r-topu', nearby: [{ name: 'Kana Sando', q: '金三度 本部', placeId: 'ChIJZzzV9db75DQR_Qu5FvKwjKo', note: '家庭沖繩居酒屋，18:00–23:00；父子現場表演三線和民謠，最後可以上台拍照' }, { name: '居酒屋 琉波', q: '居酒屋 琉波 本部', placeId: 'ChIJVwIHiDT75DQRuMmWfCAB9sI', note: '在地人常來，17:00–22:30；推薦炸雞、鮮蝦春捲、牛肉豆腐味噌炒' }, { name: 'やまちゃん', q: 'やまちゃん 本部 山川', placeId: 'ChIJv3AtLtP75DQR5oXZ5rdFFTk', note: '就在飯店旁，18:00–20:20；超平價，推薦炸雞（菜單 30 號）、苦瓜炒；日文菜單、只收現金' }] })
       ]
     },
     {
+      wx: 'naha', start: '08:30',
       id: 'd7', day: 7, date: '2027-03-08', weekday: '星期一', area: '北部 → 那霸',
       theme: '跨越沖繩',
       weather: { icon: '', status: '', temp: '', rain: '' },
@@ -151,6 +163,7 @@ window.TRIP = (function () {
       ]
     },
     {
+      wx: 'naha', start: '11:00',
       id: 'd8', day: 8, date: '2027-03-09', weekday: '星期二', area: '那霸',
       stayAction: { label: '星宇線上報到', url: 'https://www.starlux-airlines.com/zh-TW/check-in-fly/check-in-now/online-check-in' },
       theme: '購物時光',
@@ -164,16 +177,17 @@ window.TRIP = (function () {
       ]
     },
     {
+      wx: 'naha', start: '09:30',
       id: 'd9', day: 9, date: '2027-03-10', weekday: '星期三', area: '那霸',
       theme: '旅程終章，回家',
       weather: { icon: '', status: '', temp: '', rain: '' },
       accommodationId: '',
       itinerary: [
+        item('d9-5', '線上報到', 'transport', '前一天先在星宇官網線上報到、取得登機證', { noEta: true, navigable: false, link: 'https://www.starlux-airlines.com/zh-TW/check-in-fly/check-in-now/online-check-in', linkLabel: '星宇線上報到', notes: '起飛前 48–1 小時開放（3/8 15:25 起就能辦），可以前一天先在飯店辦好。有托運行李的話，要在起飛 1 小時前（14:25 前）完成托運。登機門和登機時間可能更改，到機場再確認一次' }),
         item('d9-1', '早午餐：Grill&Pancake RISE', 'food', '美式鬆餅早午餐，吃完去還車', { restaurantId: 'r-rise' }),
         item('d9-2', '還車', 'transport', '加滿油、檢查個人物品', { mapQuery: '' , notes: '還車檢查清單在「交通 › 租車」', driveTime: '接駁車約 10 分' }),
         item('d9-3', '那霸空港', 'transport', '13:00 抵達機場；星宇 JX871 15:25 起飛，16:10 抵達桃園 T1', { time: '13:00',  mapQuery: '那覇空港', placeId: 'ChIJjSyLjsRp5TQRkP5WN6rOTFA', addressEn: '150 Kagamizu, Naha, Okinawa 901-0142', notes: '國際線櫃台沒有自助托運機、可能排很久，建議 13:00 前到機場。到了先辦退稅，再報到托運' }),
         item('d9-4', '退稅（海關確認）', 'transport', '托運行李前，先到海關 KIOSK 確認退稅商品', { navigable: false, reservation: '', notes: '# 出發前：先登錄店家給的 QR Code\n購物後店家如果給退稅 QR Code，到機場前就先照店家說明完成登錄\n沒先登錄的話，到機場可能要排兩次隊\n# 1. 到機場第一件事：刷護照，再托運\n帶著護照和所有退稅商品，到國際線出發大廳的 TAX REFUND 機台（海關 KIOSK）刷護照\n綠燈：直接去櫃台托運行李\n紅燈：可能要把商品拿給海關檢查，所以退稅商品先不要放進托運行李\n確認完才能托運，托運後就不能補辦\n同一張收據的商品要全部帶著，少一件整張不能退\n# 2. 過安檢後：Self Tax Refund 領現金\n出境後 2F 的 Self Tax Refund 機台刷護照，可以選繁體中文，照畫面操作就會吐錢\n只會給到百元整數，不足 ¥100 的零頭拿不到\n能不能在這裡領現金要看購物店家；其他店家依店家方式退款（例如退回信用卡），領現金可能另收手續費\n# 提醒\n退稅人潮不少，一定要提早到機場，不要壓線' }),
-        item('d9-5', '線上報到', 'transport', '星宇官網線上報到、取得登機證', { navigable: false, link: 'https://www.starlux-airlines.com/zh-TW/check-in-fly/check-in-now/online-check-in', linkLabel: '星宇線上報到', notes: '起飛前 48–1 小時開放（3/8 15:25 起就能辦），可以前一天先在飯店辦好。有托運行李的話，要在起飛 1 小時前（14:25 前）完成托運。登機門和登機時間可能更改，到機場再確認一次' }),
         item('d9-6', '機場 Check in', 'transport', '櫃台托運行李、安檢、出境', { navigable: false, baggageTips: 'return', notes: '托運前確認退稅已辦完；行李額度：托運 23kg × 1、手提 7kg（手提＋個人物品合計），伴手禮買多了要注意重量' }),
         item('d9-7', '上飛機', 'transport', '星宇 JX871 那霸 → 桃園 T1，16:10 抵達', { time: '15:25', navigable: false, notes: '登機時間以登機證上印的為準。一般起飛前 30–40 分鐘開始登機、約 15–20 分鐘前關閉登機門，建議 14:45 前到登機門。辦完退稅和托運就直接入關，出境後要排安檢和證照查驗' })
       ]
@@ -552,7 +566,12 @@ window.TRIP = (function () {
     couple: { a: 'Jimmy', b: 'Shenny' },
     startDate: '2027-03-02',
     endDate: '2027-03-10',
-    weatherLocation: { name: '那霸', latitude: 26.2124, longitude: 127.6809 },
+    // 天氣、日落依當天主要所在地（每一天的 wx 對應這裡的 id）
+    weatherLocations: {
+      naha: { name: '那霸', latitude: 26.2124, longitude: 127.6809 },
+      onna: { name: '恩納', latitude: 26.4500, longitude: 127.8040 },
+      north: { name: '本部・古宇利', latitude: 26.6940, longitude: 127.9000 }
+    },
     days: days,
     accommodations: accommodations,
     restaurants: restaurants,

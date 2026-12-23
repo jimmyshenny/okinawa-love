@@ -190,11 +190,12 @@
         '<span><b>Day ' + d.day + '</b><br><span class="tiny muted">' + U.md(d.date) + ' ' + d.weekday.replace('星期', '') + '</span></span>' +
         '<span style="color:var(--ocean)">' + ic(App.weatherIcon(w), 24) + '</span>' +
         '<span>' + (has(w.status) ? esc(w.status) : '<span class="tbd">待更新</span>') + (has(w.rain) ? '<br><span class="tiny muted">降雨 ' + esc(w.rain) + '</span>' : '') +
+          '<br><span class="tiny muted">' + esc(App.dayPlace(d).name) + ' · 日落 ' + App.sunset(d) + '</span>' +
           (has(w.outfit) ? '<br><span class="tiny">' + esc(w.outfit) + '</span>' : '') + (has(w.planB) ? '<br><span class="tiny" style="color:#8A5A3C">雨備：' + esc(w.planB) + '</span>' : '') + '</span>' +
         '<span style="text-align:right"><b>' + (has(w.temp) ? esc(w.temp) : '--°') + '</b><br><span class="tiny muted">' + (w.source === 'auto' ? '預報' : (w.source === 'manual' ? '手動' : (w.source === 'climate' ? '往年平均' : ''))) + '</span></span></button>';
     }).join('');
-    return '<button class="btn btn-primary btn-block" data-fetchweather>' + ic('refresh', 16) + '更新天氣預報（那霸）</button>' +
-      '<p class="tiny muted" style="margin:8px 0 12px">預報來源 Open-Meteo，只涵蓋未來 16 天：出發前約兩週起，打開網站就會自動更新（約每 3 小時一次）。還沒有預報時先顯示那霸 3 月往年平均；點任一天可以自己填。' + (any ? '' : '<br>目前還沒有任何天氣資料。') + '</p>' +
+    return '<button class="btn btn-primary btn-block" data-fetchweather>' + ic('refresh', 16) + '更新天氣預報</button>' +
+      '<p class="tiny muted" style="margin:8px 0 12px">每天看當天所在地的天氣（那霸／恩納／本部・古宇利）。預報來源 Open-Meteo，只涵蓋未來 16 天：出發前約兩週起，打開網站就會自動更新（約每 3 小時一次）。還沒有預報時先顯示那霸 3 月往年平均；點任一天可以自己填。' + (any ? '' : '<br>目前還沒有任何天氣資料。') + '</p>' +
       '<div class="card" style="padding:0 14px">' + rows + '</div>';
   }
   function editWeather(dayNum) {

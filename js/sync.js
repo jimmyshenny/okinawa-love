@@ -19,10 +19,12 @@ window.Sync = (function () {
   if (!keyOk) console.error('偵測到 Secret key，同步已停用。請立刻到 Supabase 輪替金鑰，前端只能放 Publishable key。');
 
   /* ---------- 要同步的資料與格式 ----------
+     days：日記，每天的每一欄一筆（'5:shenny'），兩人同時寫不同欄不會互蓋；
+       舊版是整天一筆（'5'），讀到時只補還沒有的欄位
      map：物件，每個屬性一筆；list：有 id 的陣列，每項一筆（保留順序）；
      set：字串陣列，每個字串一筆；budget：{ total, records[] } */
   var KINDS = {
-    'journal': 'map', 'done': 'map', 'itin': 'map', 'private': 'map', 'stamps': 'map',
+    'journal': 'days', 'done': 'map', 'itin': 'map', 'private': 'map', 'stamps': 'map',
     'food.edits': 'map', 'food.fav': 'map', 'stay.edits': 'map', 'car.check': 'map', 'todo.done': 'map', 'files': 'map',
     'photos': 'list', 'packing': 'list', 'shopping': 'list', 'notes': 'list', 'contacts': 'list', 'food.custom': 'list',
     'food.deleted': 'set', 'packing.seeded': 'set',
@@ -36,6 +38,13 @@ window.Sync = (function () {
   function toEntries(key, v) {
     var k = KINDS[key], out = {};
     if (v == null) return out;
+    if (k === 'days') {
+      Object.keys(v).forEach(function (d) {
+        if (v[d] && typeof v[d] === 'object') Object.keys(v[d]).forEach(function (f) { if (f !== 'updatedAt' && v[d][f] !== undefined) out[d + ':' + f] = v[d][f]; });
+      });
+      Object.keys(v).forEach(function (id) { if (id.indexOf(':') > 0) out[id] = v[id]; });
+      return out;
+    }
     if (k === 'map') { if (typeof v === 'object' && !Array.isArray(v)) Object.keys(v).forEach(function (p) { if (v[p] !== undefined) out[p] = clone(v[p]); }); }
     else if (k === 'list') { if (Array.isArray(v)) v.forEach(function (x, i) { if (x && x.id != null) { var c = clone(x); c._o = i; out[String(x.id)] = c; } }); }
     else if (k === 'set') { if (Array.isArray(v)) v.forEach(function (s, i) { out[String(s)] = { _o: i }; }); }
@@ -55,6 +64,12 @@ window.Sync = (function () {
   function strip(x) { var c = clone(x); delete c._o; return c; }
   function fromEntries(key, e, current) {
     var k = KINDS[key];
+    if (k === 'days') {
+      var j = {};
+      Object.keys(e).forEach(function (id) { var p = id.split(':'); (j[p[0]] = j[p[0]] || {})[p[1]] = e[id]; });
+      Object.keys(j).forEach(function (d) { var c = current && current[d]; if (c && c.updatedAt) j[d].updatedAt = c.updatedAt; });
+      return j;
+    }
     if (k === 'map') { var m = {}; Object.keys(e).forEach(function (p) { m[p] = clone(e[p]); }); return m; }
     if (k === 'list') {
       var ids = byOrder(e);
@@ -207,8 +222,9 @@ window.Sync = (function () {
       if (!list.length && !firstLink) return;
       var cur = Store.get(key, null), e = toEntries(key, cur), localOnly = firstLink ? clone(e) : null;
       if (firstLink) e = {};   // 第一次連線：以雲端為主，再把手機裡雲端沒有的項目補上去
-      var dead = {};
+      var dead = {}, legacy = [];
       list.forEach(function (r) {
+        if (KINDS[key] === 'days' && r.item_id.indexOf(':') < 0) { if (!r.deleted && r.value) legacy.push(r); return; }
         if (!firstLink && ob[key + '\u0000' + r.item_id]) return;   // 這支手機有還沒上傳的修改：以手機為準
         if (r.deleted) { delete e[r.item_id]; dead[r.item_id] = true; } else e[r.item_id] = r.value;
         if (key === 'files' && !uploads[r.item_id]) {
@@ -216,6 +232,7 @@ window.Sync = (function () {
           if (photoRev[r.item_id] && photoRev[r.item_id] !== rev) { Store.dropPhotoLocal(r.item_id); delete photoRev[r.item_id]; changed = true; }
         }
       });
+      legacy.forEach(function (r) { Object.keys(r.value).forEach(function (f) { var id = r.item_id + ':' + f; if (f !== 'updatedAt' && !(id in e)) e[id] = r.value[f]; }); });
       if (firstLink) {
         var seen = {};
         if (key === 'packing') Object.keys(e).forEach(function (id) { seen[e[id].owner + '|' + e[id].name] = true; });
@@ -401,7 +418,7 @@ window.Sync = (function () {
   var pendingRender = false;
   function refreshView() {
     var a = document.activeElement;
-    if ((a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || document.querySelector('#sheet:not([hidden])')) { pendingRender = true; return; }
+    if ((a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || document.querySelector('#sheet:not([hidden])')) { pendingRender = true; window.dispatchEvent(new Event('okinawa:data')); return; }
     pendingRender = false;
     if (window.App && App.rerender) App.rerender();
   }
@@ -409,6 +426,9 @@ window.Sync = (function () {
 
   function start() {
     if (!keyOk || !signedIn()) { setStatus('off'); return; }
+    // 舊版網站收到新格式的日記時會存成 '5:shenny' 這種欄位，更新後在這裡整理回來
+    var jn = Store.get('journal', null);
+    if (jn && Object.keys(jn).some(function (k) { return k.indexOf(':') > 0; })) Store.setLocal('journal', fromEntries('journal', toEntries('journal', jn), jn));
     setStatus(hid() ? 'idle' : 'needjoin');
     syncNow();
     setInterval(function () { if (document.visibilityState === 'visible') syncNow(); }, POLL_MS);

@@ -18,7 +18,7 @@
       '<div style="min-width:0;display:flex;flex-direction:column;gap:3px">' +
         '<span class="deco">' + esc(T.subtitle) + '</span>' +
         '<h1>Day ' + pad2(day.day) + ' · ' + esc(day.theme) + '</h1>' +
-        '<span class="small muted">' + U.dotDate(day.date) + ' · ' + esc(day.weekday) + (day.area ? ' · ' + esc(day.area) : '') + '</span>' +
+        '<span class="small muted">' + U.dotDate(day.date) + ' · ' + esc(day.weekday) + (day.area ? ' · ' + esc(day.area) : '') + ' · <span style="white-space:nowrap">日落 ' + App.sunset(day) + '</span></span>' +
       '</div>' +
       '<a class="weather-mini" href="#/tools/weather" aria-label="天氣：' + wTxt + '">' + ic(App.weatherIcon(w), 22) +
         '<span>' + wTxt + '</span><b>' + (has(w.temp) ? esc(w.temp) : '--°') + '</b>' +
@@ -71,8 +71,8 @@
 
   // 車程標示：「步行…」開頭用走路小人，其他用車子
   function isWalk(t) { return /^(園區內)?步行/.test(String(t)); }
-  function driveLine(t, label) {
-    return '<div class="tl-drive' + (label ? ' tl-depart' : '') + '" aria-label="' + (label ? label + ' ' : '到下一站') + esc(t) + '">' + ic(isWalk(t) ? 'walk' : 'car', 11) + '<span>' + (label ? esc(label) + ' · ' : '') + esc(t) + '</span></div>';
+  function driveLine(t, label, leaveBy) {
+    return '<div class="tl-drive' + (label ? ' tl-depart' : '') + '" aria-label="' + (label ? label + ' ' : '到下一站') + esc(t) + '">' + ic(isWalk(t) ? 'walk' : 'car', 11) + '<span>' + (label ? esc(label) + ' · ' : '') + esc(t) + '</span>' + (leaveBy ? '<b class="leave">最晚 ' + leaveBy + ' 出發</b>' : '') + '</div>';
   }
 
   // 「從飯店出發」車程：前一站跟原本一樣（或排到第一站）才顯示
@@ -89,11 +89,15 @@
       '<a class="btn btn-dark" href="#/memories/day/' + day.day + '">寫日記</a></section>';
     var it = ns.item, url = it.navigable ? App.navUrl(it) : '';
     var sub = [];
+    var sc = App.schedule(day)[ns.index], now = U.nowMinutes(), today = App.isToday(day);
     if (has(it.time)) sub.push('預計 ' + esc(it.time));
+    else if (sc.eta && (!today || U.toMinutes(sc.eta) >= now)) sub.push('約 ' + sc.eta);
     var items = App.dayItems(day), nb = App.origNeighbors(day), prevIt = ns.index > 0 ? items[ns.index - 1] : null;
     var prevT = prevIt && nb.next[prevIt.id] === it.id ? prevIt.driveTime : '';
     if (departShown(items, ns.index, nb)) sub.push('從飯店出發 ' + esc(it.departDrive));
     else if (has(prevT)) sub.push((isWalk(prevT) ? '' : '車程 ') + esc(prevT));
+    var goNow = today && sc.leaveBy && now >= U.toMinutes(sc.leaveBy) && now < U.toMinutes(it.time);
+    if (sc.leaveBy && !ns.late) sub.push('<b class="leave">' + (goNow ? '該出發了（最晚 ' + sc.leaveBy + '）' : '最晚 ' + sc.leaveBy + ' 出發') + '</b>');
     if (ns.late) sub.push('已超過預計時間，到了記得按「完成」');
     if (!sub.length) sub.push(ns.label === '當日第一站' ? '這天的第一個行程' : '完成目前這站後會自動更新');
     return '<section class="next-stop" aria-live="polite">' +
@@ -159,6 +163,7 @@
   function timeline(day) {
     var items = App.dayItems(day), nb = App.origNeighbors(day);
     if (!items.length) return '<div class="empty">' + (App.isCustomized(day) ? '這一天的行程都刪掉了，按「編輯」→「新增行程」加回來。' : '這一天的行程還沒排好，之後在 data.js 補上就會出現在這裡。') + '</div>';
+    var sched = App.schedule(day);
     var ns = App.nextStop(day), nextIdx = ns && App.isToday(day) && ns.item ? ns.index : -1;
     return '<ol class="timeline">' + items.map(function (it, i) {
       var showDepart = departShown(items, i, nb);
@@ -170,10 +175,10 @@
       return '<li class="tl-item' + (done ? ' is-done' : '') + (i === nextIdx ? ' is-next' : '') + '">' +
         '<div class="tl-rail"><span class="tl-dot">' + (done ? ic('check', 14) : (i + 1)) + '</span><span class="tl-line"></span></div>' +
         '<div style="flex:1;min-width:0">' +
-        (showDepart ? driveLine(it.departDrive, '從飯店出發') : '') +
+        (showDepart ? driveLine(it.departDrive, '從飯店出發', sched[i].leaveBy) : '') +
         '<article class="tl-card">' +
           '<button class="tl-toggle" data-open="' + esc(it.id) + '" aria-expanded="' + isOpen + '">' +
-            '<span class="tl-meta"><span class="tl-time">' + (has(it.time) ? esc(it.time) : '') + '</span>' +
+            '<span class="tl-meta"><span class="tl-time">' + (has(it.time) ? esc(it.time) : (sched[i].eta ? '<span class="est">約 ' + sched[i].eta + '</span>' : '')) + '</span>' +
               '<span class="pill ' + cat[1] + '">' + cat[0] + '</span>' +
               (has(it.duration) ? '<span>停留 ' + esc(it.duration) + '</span>' : '') +
               (needRes ? '<span class="pill peach">需訂位</span>' : '') +
@@ -199,9 +204,10 @@
             '<button class="tl-ebtn danger" data-del="' + esc(it.id) + '" aria-label="刪除：' + esc(it.name) + '">' + ic('trash', 16) + '<span>刪除</span></button>' +
           '</div>' : '') +
         '</article>' +
-        (showDrive ? driveLine(it.driveTime) : '') +
+        (showDrive ? driveLine(it.driveTime, '', sched[i + 1].leaveBy) : '') +
         '</div></li>';
-    }).join('') + '</ol>';
+    }).join('') + '</ol>' +
+      (sched.some(function (x) { return x.eta; }) ? '<p class="tiny muted" style="margin:2px 2px 0">標「約」的時間是用停留和車程推算的，只供參考；按「編輯」填上時間，就會以你填的為準。</p>' : '');
   }
 
   // 住宿注意事項：「# 標題」換成小標，其他每行一點

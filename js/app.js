@@ -161,6 +161,55 @@ window.App = (function () {
     return { item: null, index: -1, label: '今日行程完成', late: false };
   }
 
+  /* ---------- 時間推算 ----------
+     有填時間的站照填的；沒填的用「前一站時間＋停留＋車程」推算（畫面標「約」）。
+     順序改過、不知道車程時就不推算，避免給錯時間。下一站有固定時間時，倒推最晚幾點要出發。 */
+  var STAY = { food: 60, sight: 60, shopping: 60, stay: 20, transport: 30, rest: 60 };
+  function spanMinutes(t) {   // '1.5–2 小時' → 105、'40 分鐘–1 小時' → 50
+    var s = String(t || '').replace(/（.*?）/g, ''), n = [];
+    var parts = s.split(/[–~]/), unitH = /小時/.test(parts[parts.length - 1]);
+    parts.forEach(function (p) {
+      var m = p.match(/[\d.]+/); if (!m) return;
+      n.push(Number(m[0]) * (/小時/.test(p) || (!/分/.test(p) && unitH) ? 60 : 1));
+    });
+    return n.length ? Math.round(n.reduce(function (a, b) { return a + b; }, 0) / n.length) : null;
+  }
+  function driveMinutes(t) {  // '約 1 小時 50 分（…）' → 110、'步行即到' → 3
+    var s = String(t || '').replace(/（.*?）/g, '');
+    if (/即到/.test(s)) return 3;
+    var h = s.match(/([\d.]+)\s*小時/), m = s.match(/(\d+)\s*分/);
+    return h || m ? Math.round((h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1]) : 0)) : null;
+  }
+  function hhmm(n) { n = ((n % 1440) + 1440) % 1440; return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); }
+  // 回傳跟 dayItems 一樣順序的陣列：{ eta: 推算到達時間, leaveBy: 要到這一站最晚幾點出發 }（沒有就是空字串）
+  function schedule(day) {
+    var items = dayItems(day), nb = origNeighbors(day), out = [], free = null;   // free：前一站結束的時間（分鐘）
+    items.forEach(function (it, i) {
+      var r = { eta: '', leaveBy: '' }, prev = items[i - 1], fixed = U.toMinutes(it.time), gap = null, walk = false;
+      out.push(r);
+      if (it.noEta) { if (i > 0) free = null; return; }
+      var first = !prev || (i === 1 && prev.noEta);
+      if (U.has(it.departDrive) && (first || nb.prev[it.id] === prev.id)) { gap = driveMinutes(it.departDrive); walk = /^步行/.test(it.departDrive); }
+      else if (!first && nb.next[prev.id] === it.id) {
+        gap = prev.driveMin != null ? prev.driveMin : driveMinutes(prev.driveTime);
+        if (gap === null && !it.navigable && !U.has(prev.driveTime)) gap = 0;   // 同一個地方（例如機場裡）
+        walk = /^(園區內)?步行/.test(String(prev.driveTime || ''));
+      }
+      if (first && free === null && day.start && !it.custom) { free = U.toMinutes(day.start); if (gap === null) gap = 0; }
+      if (fixed !== null) {
+        // 開車多抓 10 分鐘停車，走路多抓 5 分鐘
+        if (gap) r.leaveBy = hhmm(Math.floor((fixed - gap - (walk ? 5 : 10)) / 5) * 5);
+      } else if (free !== null && gap !== null) {
+        var t = Math.max(free + gap, U.toMinutes(it.notBefore) || 0);
+        r.eta = hhmm(Math.round(t / 5) * 5);
+        fixed = t;
+      }
+      var stay = it.stayMin != null ? it.stayMin : spanMinutes(it.duration);
+      free = fixed === null ? null : fixed + (stay === null ? (STAY[it.category] || 60) : stay);
+    });
+    return out;
+  }
+
   // 一個地點的資訊：行程項目會沿用對應的餐廳（restaurantId）或住宿（stayId）
   function placeOf(x) {
     if (!x) return { q: '', id: '', mapUrl: '', parkingId: '', parkingName: '' };
@@ -257,18 +306,31 @@ window.App = (function () {
     return Object.assign({}, CLIMATE);
   }
   function saveWeather(date, w) { S.update('weather', {}, function (all) { all[date] = w; }); }
-  // 免費的 Open-Meteo 預報（不需金鑰）；只會更新「16 天內」的日期
+  function dayPlace(day) { var L = T.weatherLocations; return L[day.wx] || L.naha; }
+  // 日落時間（日本時間），用天文公式算，不用網路；跟氣象廳公布的時間差在 1–2 分鐘內
+  function sunset(day) {
+    var L = dayPlace(day), p = day.date.split('-'), rad = Math.PI / 180;
+    var n = Math.round((Date.UTC(+p[0], p[1] - 1, +p[2]) - Date.UTC(+p[0], 0, 1)) / 864e5);
+    var g = 2 * Math.PI / 365 * (n + 0.25);
+    var eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+    var dec = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+    var ha = Math.acos(Math.cos(90.833 * rad) / (Math.cos(L.latitude * rad) * Math.cos(dec)) - Math.tan(L.latitude * rad) * Math.tan(dec)) / rad;
+    return hhmm(Math.round(720 - 4 * (L.longitude - ha) - eq + 540));
+  }
+  // 免費的 Open-Meteo 預報（不需金鑰）；一次抓三個地點，每天用當天所在地的；只會更新「16 天內」的日期
   function fetchWeather() {
-    var L = T.weatherLocation;
-    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + L.latitude + '&longitude=' + L.longitude +
-      '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&forecast_days=16';
+    var ids = Object.keys(T.weatherLocations), L = ids.map(function (k) { return T.weatherLocations[k]; });
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + L.map(function (x) { return x.latitude; }).join(',') + '&longitude=' + L.map(function (x) { return x.longitude; }).join(',') +
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=' + L.map(function () { return 'Asia%2FTokyo'; }).join(',') + '&forecast_days=16';
     return fetch(url).then(function (r) { if (!r.ok) throw new Error('天氣服務暫時無法使用'); return r.json(); }).then(function (j) {
-      var d = j.daily, n = 0, now = new Date().toISOString();
-      d.time.forEach(function (date, i) {
-        if (dayIndexByDate(date) < 0) return;
+      var n = 0, now = new Date().toISOString(), all = Array.isArray(j) ? j : [j];
+      T.days.forEach(function (day) {
+        var date = day.date, d = (all[ids.indexOf(day.wx)] || all[0]).daily, i = d.time.indexOf(date);
+        if (i < 0 || d.temperature_2m_max[i] == null) return;
+        var old = S.get('weather', {})[date] || {};   // 自己填的穿衣建議、雨備要留著
         var m = WMO[d.weather_code[i]] || ['—', 'cloud'];
         saveWeather(date, { status: m[0], icon: m[1], temp: Math.round(d.temperature_2m_min[i]) + '–' + Math.round(d.temperature_2m_max[i]) + '°',
-          rain: d.precipitation_probability_max[i] == null ? '' : d.precipitation_probability_max[i] + '%', source: 'auto', updatedAt: now });
+          rain: d.precipitation_probability_max[i] == null ? '' : d.precipitation_probability_max[i] + '%', source: 'auto', updatedAt: now, outfit: old.outfit || '', planB: old.planB || '' });
         n++;
       });
       S.set('weather.fetchedAt', now);
@@ -313,6 +375,14 @@ window.App = (function () {
     return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   }
 
+  /* ---------- 忙碌中：正在打字、開著視窗、處理照片時，網站更新先等一下 ---------- */
+  var holds = 0;
+  function hold(n) { holds = Math.max(0, holds + n); }
+  function busy() {
+    var a = document.activeElement;
+    return holds > 0 || !document.getElementById('sheet').hidden || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+  }
+
   /* ---------- 自動更新天氣、匯率（有網路時，背景進行） ---------- */
   function hoursSince(iso) { return iso ? (Date.now() - new Date(iso).getTime()) / 36e5 : Infinity; }
   function safeRerender() {
@@ -355,7 +425,8 @@ window.App = (function () {
       var hadController = !!navigator.serviceWorker.controller, reloaded = false;
       navigator.serviceWorker.addEventListener('controllerchange', function () {
         if (!hadController || reloaded) return;
-        reloaded = true; location.reload();
+        reloaded = true;
+        (function go() { if (busy()) setTimeout(go, 2000); else location.reload(); })();
       });
       navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
         reg.update().catch(function () {});
@@ -369,7 +440,7 @@ window.App = (function () {
   return {
     register: register, start: start, rerender: rerender, go: go,
     selectedDay: selectedDay, selectDay: selectDay, isToday: isToday, tripStatus: tripStatus, dayIndexByDate: dayIndexByDate,
-    isDone: isDone, toggleDone: toggleDone, dayProgress: dayProgress, nextStop: nextStop, navUrl: navUrl, placeQuery: placeQuery, placeOf: placeOf, mapUrl: mapUrl, routePoint: routePoint,
+    isDone: isDone, toggleDone: toggleDone, dayProgress: dayProgress, nextStop: nextStop, schedule: schedule, hold: hold, dayPlace: dayPlace, sunset: sunset, navUrl: navUrl, placeQuery: placeQuery, placeOf: placeOf, mapUrl: mapUrl, routePoint: routePoint,
     dayItems: dayItems, isCustomized: isCustomized, origNeighbors: origNeighbors, moveItem: moveItem, removeItem: removeItem, addItem: addItem, editItem: editItem, resetDay: resetDay,
     accommodation: accommodation,
     restaurants: restaurants, restaurant: restaurant, saveRestaurant: saveRestaurant, deleteRestaurant: deleteRestaurant, isFav: isFav, toggleFav: toggleFav,

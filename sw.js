@@ -1,6 +1,6 @@
 /* 離線支援：打開過一次網站後，沒網路也能看行程。
    修改網站檔案後，把 VERSION 數字加 1，手機才會拿到新版。 */
-var VERSION = 'okinawa-love-v109';
+var VERSION = 'okinawa-love-v110';
 var SHELL = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest',
   'js/data.js', 'js/store.js', 'js/sync.js', 'js/ui.js', 'js/app.js',
@@ -11,22 +11,32 @@ var SHELL = [
   'images/list/nakama.jpg', 'images/list/itoman.jpg', 'images/list/urizun.jpg', 'images/list/buchi.jpg', 'images/list/shrimp.jpg', 'images/list/isshin.jpg', 'images/list/poco.jpg', 'images/list/zhyvago.jpg', 'images/list/aw.jpg', 'images/list/hama.jpg', 'images/list/kokuto.jpg', 'images/list/pork.jpg', 'images/list/rise.jpg', 'images/list/tsubaki.jpg', 'images/list/jam.jpg', 'images/list/mokulele.jpg', 'images/list/hamanoya.jpg', 'images/list/yanbaru.jpg', 'images/list/yukuruba.jpg', 'images/list/fukugiya.jpg', 'images/list/topu.jpg', 'images/list/morningbowls.jpg', 'images/list/jun.jpg', 'images/list/donki.jpg', 'images/list/parco.jpg'
 ];
 
+// 照片和字型放在固定的快取，網站更新時不用重新下載；照片換了檔案，看到時會在背景換成新的
+var KEEP = 'okinawa-love-keep';
+function isImg(u) { return /^images\//.test(u); }
+var CORE = SHELL.filter(function (u) { return !isImg(u); }), IMGS = SHELL.filter(isImg);
+
 self.addEventListener('install', function (e) {
   // 網站本體（程式、樣式）一定要存好；照片各自存，訊號差時少一張也不會讓整個離線功能失敗（沒存到的，看過一次就會補存）
-  var core = SHELL.filter(function (u) { return !/^images\//.test(u); }), imgs = SHELL.filter(function (u) { return /^images\//.test(u); });
   var req = function (u) { return new Request(u, { cache: 'reload' }); };
-  e.waitUntil(caches.open(VERSION).then(function (c) {
-    return c.addAll(core.map(req)).then(function () {
-      return Promise.all(imgs.map(function (u) { return c.add(req(u)).catch(function () {}); }));
-    });
+  e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(CORE.map(req)); }).then(function () {
+    return caches.open(KEEP);
+  }).then(function (k) {
+    return Promise.all(IMGS.map(function (u) {
+      return k.match(u).then(function (hit) {
+        if (hit) return;
+        // 舊版快取裡已經有的直接搬過來，沒有的才下載
+        return caches.match(u).then(function (old) { return old ? k.put(u, old) : k.add(req(u)); });
+      }).catch(function () {});
+    }));
   }).then(function () { return self.skipWaiting(); }));
 });
 
 self.addEventListener('message', function (e) {
   if (e.data === 'offline-status' && e.source) {
-    caches.open(VERSION).then(function (c) { return c.keys(); }).then(function (keys) {
-      var have = {}; keys.forEach(function (k) { have[k.url.split('?')[0].replace(self.registration.scope, '')] = 1; });
-      var core = SHELL.filter(function (u) { return u !== './' && !/^images\//.test(u); }), imgs = SHELL.filter(function (u) { return /^images\//.test(u); });
+    Promise.all([VERSION, KEEP].map(function (n) { return caches.open(n).then(function (c) { return c.keys(); }); })).then(function (r) {
+      var have = {}; r[0].concat(r[1]).forEach(function (k) { have[k.url.split('?')[0].replace(self.registration.scope, '')] = 1; });
+      var core = CORE.filter(function (u) { return u !== './'; }), imgs = IMGS;
       e.source.postMessage({ type: 'offline-status', version: VERSION,
         coreOk: core.every(function (u) { return have[u]; }),
         imgHave: imgs.filter(function (u) { return have[u]; }).length, imgTotal: imgs.length });
@@ -36,7 +46,15 @@ self.addEventListener('message', function (e) {
 
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
-    return Promise.all(keys.filter(function (k) { return k !== VERSION; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(keys.filter(function (k) { return /^okinawa-love-/.test(k) && k !== VERSION && k !== KEEP; }).map(function (k) { return caches.delete(k); }));
+  }).then(function () { return caches.open(KEEP); }).then(function (c) {
+    // 清掉已經不用的照片
+    return c.keys().then(function (ks) {
+      return Promise.all(ks.map(function (k) {
+        var p = k.url.split('?')[0].replace(self.registration.scope, '');
+        return isImg(p) && IMGS.indexOf(p) < 0 ? c.delete(k) : null;
+      }));
+    });
   }).then(function () { return self.clients.claim(); }));
 });
 
@@ -45,6 +63,20 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;
   // 天氣、匯率、Supabase 同步：一律走網路，Service Worker 不攔截
   if (/open-meteo\.com|er-api\.com|supabase\.co/.test(url.hostname)) return;
+  // 照片：先用存好的（快、省流量），背景再跟 GitHub 確認有沒有換過
+  if (url.origin === location.origin && isImg(req.url.replace(self.registration.scope, ''))) {
+    e.respondWith(caches.open(KEEP).then(function (cache) {
+      return cache.match(req).then(function (hit) {
+        var net = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(function (res) {
+          if (res && res.ok) return cache.put(req, res.clone()).then(function () { return res; });
+          return res;
+        });
+        if (hit) { e.waitUntil(net.catch(function () {})); return hit; }
+        return net.catch(function () { return cache.match(req, { ignoreSearch: true }).then(function (h) { return h || Response.error(); }); });
+      });
+    }));
+    return;
+  }
   // 網站檔案：有網路就拿最新版（更新馬上看得到），沒網路才用快取
   if (url.origin === location.origin) {
     e.respondWith(caches.open(VERSION).then(function (cache) {
@@ -62,7 +94,7 @@ self.addEventListener('fetch', function (e) {
   }
   // 字型：先用快取
   if (/fonts\.(googleapis|gstatic)\.com/.test(url.hostname)) {
-    e.respondWith(caches.open(VERSION).then(function (cache) {
+    e.respondWith(caches.open(KEEP).then(function (cache) {
       return cache.match(req).then(function (hit) {
         return hit || fetch(req).then(function (res) { if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone()); return res; });
       });
